@@ -1,0 +1,507 @@
+/* =========================================================
+   THEME SÁNG / TỐI
+   Chỉ ghi đè khi <html data-theme="dark">.
+   ========================================================= */
+
+:root {
+  --theme-bg: #f3f4f6;
+  --theme-card: #ffffff;
+  --theme-text: #111827;
+  --theme-muted: #6b7280;
+  --theme-border: #e5e7eb;
+  --theme-input: #ffffff;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --theme-bg: #0b1220;
+  --theme-card: #111c2e;
+  --theme-text: #e5edf7;
+  --theme-muted: #94a3b8;
+  --theme-border: #25324a;
+  --theme-input: #0f1a2b;
+}
+
+/* ---------- Nền / chữ cơ bản ---------- */
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+  background: #0b1220 !important;
+  color: #e5edf7 !important;
+}
+
+html[data-theme="dark"] .bg-gray-100,
+html[data-theme="dark"] .bg-slate-100 {
+  background-color: #0b1220 !important;
+}
+
+html[data-theme="dark"] .bg-gray-50,
+html[data-theme="dark"] .bg-slate-50 {
+  background-color: #0f1a2b !important;
+}
+
+html[data-theme="dark"] .bg-gray-200,
+html[data-theme="dark"] .bg-slate-200 {
+  background-color: #1c2a40 !important;
+}
+
+html[data-theme="dark"] .bg-white {
+  background-color: #111c2e !important;
+  color: #e5edf7;
+}
+
+html[data-theme="dark"] .bg-blue-50 {
+  background-color: #12233d !important;
+  color: #93c5fd !important;
+}
+
+html[data-theme="dark"] .bg-blue-100 {
+  background-color: #16243a !important;
+}
+
+html[data-theme="dark"] .text-gray-800,
+html[data-theme="dark"] .text-gray-700,
+html[data-theme="dark"] .text-slate-800,
+html[data-theme="dark"] .text-slate-700,
+html[data-theme="dark"] .text-gray-900 {
+  color: #e5edf7 !important;
+}
+
+html[data-theme="dark"] .text-gray-600,
+html[data-theme="dark"] .text-gray-500,
+html[data-theme="dark"] .text-slate-600,
+html[data-theme="dark"] .text-slate-500 {
+  color: #9fb0c6 !important;
+}
+
+html[data-theme="dark"] .text-blue-700 {
+  color: #93c5fd !important;
+}
+
+html[data-theme="dark"] .border,
+html[data-theme="dark"] .border-t,
+html[data-theme="dark"] .border-b,
+html[data-theme="dark"] .border-gray-100,
+html[data-theme="dark"] .border-gray-200,
+html[data-theme="dark"] .border-slate-200 {
+  border-color: #25324a !important;
+}
+
+/* ---------- Form ---------- */
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background-color: #0f1a2b !important;
+  color: #e5edf7 !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: #64748b !important;
+}
+
+html[data-theme="dark"] option {
+  background: #0f1a2b;
+  color: #e5edf7;
+}
+
+/* ---------- Bảng ---------- */
+html[data-theme="dark"] table {
+  background-color: #111c2e !important;
+  color: #e5edf7 !important;
+}
+
+html[data-theme="dark"] thead,
+html[data-theme="dark"] thead th {
+  background: #1c2a40 !important;
+  color: #e5edf7 !important;
+}
+
+html[data-theme="dark"] th,
+html[data-theme="dark"] td {
+  border-color: #25324a !important;
+}
+
+html[data-theme="dark"] tbody tr:nth-child(even) {
+  background-color: #0f1a2b !important;
+}
+
+html[data-theme="dark"] tbody tr:hover {
+  background-color: #16243a !important;
+}
+
+html[data-theme="dark"] tbody tr.selected-row {
+  background-color: #3b1d24 !important;
+}
+
+/* ---------- Thẻ / khối ---------- */
+html[data-theme="dark"] #calendar,
+html[data-theme="dark"] #details,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .dd-section,
+html[data-theme="dark"] .legend,
+html[data-theme="dark"] .sum-chip,
+html[data-theme="dark"] .pick-btn,
+html[data-theme="dark"] .sv-card,
+html[data-theme="dark"] .login-container,
+html[data-theme="dark"] .profile-card {
+  background-color: #111c2e !important;
+  border-color: #25324a !important;
+  color: #e5edf7 !important;
+}
+
+html[data-theme="dark"] .pick-btn:hover {
+  background-color: #16243a !important;
+  border-color: #2d405f !important;
+}
+
+html[data-theme="dark"] .sv-ten,
+html[data-theme="dark"] .pick-btn .pick-main {
+  color: #e5edf7 !important;
+}
+
+html[data-theme="dark"] .sv-ma,
+html[data-theme="dark"] .pick-btn .sub,
+html[data-theme="dark"] .dd-table .tiny {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] .sv-card.status-kp {
+  background: #2a1418 !important;
+  border-color: #7f1d1d !important;
+}
+html[data-theme="dark"] .sv-card.status-cp {
+  background: #2a230f !important;
+  border-color: #854d0e !important;
+}
+html[data-theme="dark"] .sv-card.status-kv {
+  background: #10231a !important;
+  border-color: #166534 !important;
+}
+
+html[data-theme="dark"] .dd-table thead {
+  background: #1c2a40 !important;
+}
+
+html[data-theme="dark"] .dd-table th {
+  color: #cbd5e1 !important;
+}
+
+/* ---------- Bảng lịch ---------- */
+html[data-theme="dark"] table.calendar-table th {
+  background: #16243a !important;
+  color: #93c5fd !important;
+  border-color: #25324a !important;
+}
+
+html[data-theme="dark"] table.calendar-table td {
+  border-color: #25324a !important;
+  color: #e5edf7;
+}
+
+html[data-theme="dark"] table.calendar-table td:hover:not(.inactive) {
+  background: #1d2f49 !important;
+}
+
+html[data-theme="dark"] table.calendar-table td.inactive {
+  background: #0f1a2b !important;
+  color: #3f5471 !important;
+}
+
+html[data-theme="dark"] .coso-line {
+  background: linear-gradient(135deg, #172554, #1e1b4b) !important;
+}
+
+/* ---------- Tiêu đề / phụ ---------- */
+html[data-theme="dark"] h1,
+html[data-theme="dark"] h2,
+html[data-theme="dark"] h3,
+html[data-theme="dark"] .title {
+  color: #e5edf7 !important;
+}
+
+html[data-theme="dark"] .sub,
+html[data-theme="dark"] .hint,
+html[data-theme="dark"] #selectedDaysLabel {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] #totalCount {
+  color: #93c5fd !important;
+}
+
+/* ---------- Modal xếp hạng ---------- */
+html[data-theme="dark"] #rankingModal > div.relative {
+  background: #111c2e !important;
+  color: #e5edf7;
+}
+
+html[data-theme="dark"] #rankingModal .bg-gray-50 {
+  background: #0f1a2b !important;
+  border-color: #25324a !important;
+}
+
+html[data-theme="dark"] #rankingModal .border-b {
+  border-color: #25324a !important;
+}
+
+html[data-theme="dark"] .rank-tab {
+  background: #0f1a2b !important;
+  color: #cbd5e1 !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .rank-tab.active {
+  background: #312e81 !important;
+  border-color: #312e81 !important;
+  color: #fff !important;
+}
+
+/* ---------- Toast / credit ---------- */
+html[data-theme="dark"] .credit {
+  color: #64748b;
+}
+
+/* ---------- Scrollbar ---------- */
+html[data-theme="dark"] * {
+  scrollbar-color: #334155 #0b1220;
+}
+
+/* =========================================================
+   LIQUID GLASS – chỉ áp dụng cho nút trên sidebar nền thiên hà
+   ========================================================= */
+:root {
+  --lg-rgb: 32, 85, 172;
+  --lg-alpha: .62;
+  --lg-alpha-2: .40;
+  --lg-alpha-3: .30;
+  --lg-border: rgba(255, 255, 255, .55);
+  --lg-border-hover: rgba(255, 255, 255, .82);
+  --lg-shadow: 0 10px 24px rgba(15, 23, 42, .16), 0 2px 7px rgba(15, 23, 42, .08);
+  --lg-shadow-hover: 0 14px 30px rgba(15, 23, 42, .20), 0 4px 10px rgba(15, 23, 42, .10);
+}
+
+/* Khung kính chung: nền trong suốt + viền sáng + bóng mờ */
+#sidebar .btn-base,
+#doorBtn,
+#svBtn,
+#cupBtn,
+#menuBtn {
+  --lg-alpha: .38;
+  --lg-alpha-2: .22;
+  --lg-alpha-3: .12;
+  background:
+    linear-gradient(135deg,
+      rgba(255, 255, 255, .30) 0%,
+      rgba(255, 255, 255, .08) 20%,
+      rgba(255, 255, 255, .02) 42%,
+      rgba(255, 255, 255, .05) 64%,
+      rgba(255, 255, 255, .18) 100%),
+    radial-gradient(135% 170% at 18% 0%,
+      rgba(var(--lg-rgb), var(--lg-alpha)) 0%,
+      rgba(var(--lg-rgb), var(--lg-alpha-2)) 54%,
+      rgba(var(--lg-rgb), var(--lg-alpha-3)) 100%) !important;
+  background-size: 200% 200%, 150% 150% !important;
+  background-position: 0% 0%, 0% 0% !important;
+  border: 1px solid var(--lg-border) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(175%) !important;
+  backdrop-filter: blur(16px) saturate(175%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .42),
+    inset 0 -1px 0 rgba(255, 255, 255, .08),
+    inset 0 0 20px rgba(255, 255, 255, .04),
+    var(--lg-shadow) !important;
+  transition:
+    transform .18s ease,
+    box-shadow .28s ease,
+    border-color .28s ease,
+    filter .28s ease,
+    background-position .6s ease,
+    opacity .2s ease !important;
+}
+
+/* Hover: dải sáng trượt nhẹ + viền/bóng sáng hơn */
+#sidebar .btn-base:hover:not(:disabled),
+#doorBtn:hover,
+#svBtn:hover,
+#cupBtn:hover,
+#menuBtn:hover {
+  background-position: 100% 100%, 32% 0% !important;
+  border-color: var(--lg-border-hover) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .82),
+    inset 0 -1px 0 rgba(255, 255, 255, .22),
+    inset 0 0 26px rgba(255, 255, 255, .12),
+    var(--lg-shadow-hover) !important;
+  filter: saturate(1.16) brightness(1.05) !important;
+}
+
+/* Nhấn: lún nhẹ, ánh sáng tụ lại */
+#sidebar .btn-base:active:not(:disabled),
+#doorBtn:active,
+#svBtn:active,
+#cupBtn:active,
+#menuBtn:active {
+  background-position: 50% 50%, 18% 0% !important;
+  box-shadow:
+    inset 0 2px 6px rgba(15, 23, 42, .18),
+    inset 0 1px 0 rgba(255, 255, 255, .35),
+    0 4px 12px rgba(15, 23, 42, .12) !important;
+  filter: saturate(1.05) brightness(.98) !important;
+}
+
+/* Nút bị khóa: mờ nhưng vẫn giữ chất kính */
+#sidebar .btn-base:disabled {
+  opacity: .55 !important;
+  filter: grayscale(.2) brightness(.98) !important;
+  box-shadow: var(--lg-shadow) !important;
+}
+
+/* Tất cả nút sidebar dùng cùng một sắc kính trung tính trong suốt */
+#sidebar .btn-base {
+  --lg-rgb: 148, 163, 184;
+  text-shadow: 0 1px 3px rgba(15, 23, 42, 0.45);
+}
+
+/* Nút sáng: kính trắng/xám, chữ tối */
+html body .top-link,
+html body .back,
+html body .btn-sm {
+  --lg-rgb: 255, 255, 255;
+  --lg-alpha: .55;
+  --lg-alpha-2: .35;
+  --lg-alpha-3: .25;
+  --lg-border: rgba(203, 213, 225, .75);
+  --lg-border-hover: rgba(148, 163, 184, .85);
+  --lg-shadow: 0 8px 20px rgba(15, 23, 42, .10), 0 2px 6px rgba(15, 23, 42, .06);
+  --lg-shadow-hover: 0 12px 26px rgba(15, 23, 42, .14), 0 3px 8px rgba(15, 23, 42, .08);
+}
+html body .google-btn {
+  --lg-rgb: 255, 255, 255;
+  --lg-alpha: .60;
+  --lg-alpha-2: .40;
+  --lg-alpha-3: .28;
+  --lg-border: rgba(203, 213, 225, .75);
+  --lg-border-hover: rgba(148, 163, 184, .85);
+}
+html body .row button.ghost {
+  --lg-rgb: 255, 255, 255;
+  --lg-alpha: .18;
+  --lg-alpha-2: .10;
+  --lg-alpha-3: .06;
+  --lg-border: rgba(148, 163, 184, .45);
+  --lg-border-hover: rgba(148, 163, 184, .75);
+}
+
+/* Phân trang: kính sáng, trang đang chọn giữ màu xanh */
+html body #pagination button,
+html body #paginationTop button {
+  --lg-rgb: 255, 255, 255;
+  --lg-alpha: .55;
+  --lg-alpha-2: .35;
+  --lg-alpha-3: .25;
+  --lg-border: rgba(203, 213, 225, .70);
+  --lg-border-hover: rgba(148, 163, 184, .80);
+  --lg-shadow: 0 6px 16px rgba(15, 23, 42, .08);
+  --lg-shadow-hover: 0 10px 22px rgba(15, 23, 42, .12);
+}
+html body #pagination button[style*="background"],
+html body #paginationTop button[style*="background"] {
+  --lg-rgb: 31, 88, 210;
+  --lg-alpha: .72;
+  --lg-alpha-2: .50;
+  --lg-alpha-3: .40;
+  --lg-border: rgba(255, 255, 255, .65);
+}
+
+/* Nút đổi sáng/tối ở trang đăng nhập */
+html body .theme-toggle {
+  --lg-rgb: 255, 255, 255;
+  --lg-alpha: .18;
+  --lg-alpha-2: .10;
+  --lg-alpha-3: .06;
+  --lg-border: rgba(255, 255, 255, .30);
+  --lg-border-hover: rgba(255, 255, 255, .55);
+  --lg-shadow: 0 8px 20px rgba(2, 6, 23, .25);
+  --lg-shadow-hover: 0 12px 26px rgba(2, 6, 23, .35);
+}
+
+/* Nút tròn nổi: giữ màu gốc, thêm kính */
+html body .icon-btn,
+html body .cup-btn,
+html body #menuBtn {
+  --lg-alpha: .38;
+  --lg-alpha-2: .22;
+  --lg-alpha-3: .12;
+  --lg-border: rgba(255, 255, 255, .55);
+  --lg-border-hover: rgba(255, 255, 255, .85);
+  --lg-shadow: 0 10px 24px rgba(2, 6, 23, .30), 0 2px 7px rgba(2, 6, 23, .18);
+  --lg-shadow-hover: 0 14px 30px rgba(2, 6, 23, .38), 0 4px 10px rgba(2, 6, 23, .22);
+}
+html body #doorBtn,
+html body #svBtn { --lg-rgb: 148, 163, 184; }
+html body #cupBtn,
+html body .cup-btn { --lg-rgb: 217, 119, 6; }
+html body #menuBtn { --lg-rgb: 71, 85, 105; }
+html body .cup-btn svg { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
+
+/* Nút xuất / xóa / tải / cập nhật cây */
+html body #btnExport,
+html body #btnExportSang,
+html body #btnExportChieu { --lg-rgb: 5, 150, 105; }
+html body #btnDeleteMonth { --lg-rgb: 220, 38, 38; }
+html body #btnLoadAll { --lg-rgb: 71, 85, 105; }
+html body #btnRebuildTree { --lg-rgb: 124, 58, 237; }
+
+/* Nút có màu inline ở các trang tiện ích */
+html body button[style*="#dc2626"] { --lg-rgb: 220, 38, 38; }
+html body button[style*="#2563eb"] { --lg-rgb: 37, 99, 235; }
+
+/* Nút xóa nhiều đang bật: giữ vòng đỏ */
+html body .btn-trash.active {
+  --lg-rgb: 185, 28, 28;
+  --lg-alpha: .72;
+  --lg-alpha-2: .52;
+  --lg-alpha-3: .42;
+  --lg-shadow: 0 0 0 3px rgba(239, 68, 68, .35), 0 10px 24px rgba(15, 23, 42, .16);
+  --lg-shadow-hover: 0 0 0 3px rgba(239, 68, 68, .45), 0 14px 30px rgba(15, 23, 42, .20);
+}
+
+/* ---------- Dark mode: viền kính dịu lại, chữ nút sáng đủ đọc ---------- */
+html[data-theme="dark"] .top-link,
+html[data-theme="dark"] .back,
+html[data-theme="dark"] .btn-sm {
+  --lg-rgb: 30, 41, 59;
+  --lg-alpha: .62;
+  --lg-alpha-2: .42;
+  --lg-alpha-3: .32;
+}
+html[data-theme="dark"] .row button.ghost {
+  --lg-rgb: 148, 163, 184;
+  --lg-alpha: .18;
+  --lg-alpha-2: .10;
+  --lg-alpha-3: .06;
+}
+
+/* Mobile: giảm blur kính để vuốt mượt hơn, vẫn giữ liquid glass */
+@media (max-width: 768px) {
+  #sidebar .btn-base,
+  #doorBtn,
+  #svBtn,
+  #cupBtn,
+  #menuBtn {
+    -webkit-backdrop-filter: blur(8px) saturate(130%) !important;
+    backdrop-filter: blur(8px) saturate(130%) !important;
+  }
+}
+
+/* Tôn trọng người dùng giảm chuyển động */
+@media (prefers-reduced-motion: reduce) {
+  #sidebar .btn-base,
+  #doorBtn,
+  #svBtn,
+  #cupBtn,
+  #menuBtn {
+    transition: none !important;
+  }
+}
