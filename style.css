@@ -1155,7 +1155,7 @@ table.calendar-table td.active {
 }
 
 #sidebar {
-  border-radius: 0 var(--soft-radius-lg) var(--soft-radius-lg) 0;
+  border-radius: 0 !important;
 }
 
 .btn-base,
@@ -1190,10 +1190,10 @@ textarea {
 
 @media (max-width: 768px) {
   #sidebar {
-    border-radius: 0 0 var(--soft-radius-lg) var(--soft-radius-lg) !important;
+    border-radius: 0 !important;
   }
   #sidebar .title {
-    border-radius: 0 0 18px 18px;
+    border-radius: 0 !important;
   }
   #sidebar .btn-base {
     border-radius: 18px !important;
@@ -1285,6 +1285,12 @@ html[data-theme="dark"] .table-scroll::-webkit-scrollbar-thumb {
   #globalResult::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* Luôn giữ 2 nút xem danh sách/lịch cho mọi người dùng (kể cả bản HTML cũ) */
+#sidebar a[href="danhsach.html"],
+#sidebar a[href="calendar.html"] {
+  display: inline-flex !important;
 }
 
 @media (min-width: 768px) {

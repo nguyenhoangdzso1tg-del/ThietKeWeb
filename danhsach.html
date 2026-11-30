@@ -27,9 +27,9 @@
     width: 100%;
     border-collapse: collapse;
     background: white;
-    border-radius: 10px;
-    overflow: clip; /* clip giữ bo góc, KHÔNG tạo vùng cuộn -> sticky vẫn chạy */
-    box-shadow: 0 10px 25px rgba(73, 68, 68, 0.859);
+    border-radius: 0;
+    overflow: clip; /* KHÔNG tạo vùng cuộn -> sticky vẫn chạy */
+    box-shadow: 0 10px 25px rgba(73, 68, 68, 0.45);
   }
 
   thead {
@@ -69,7 +69,7 @@
     color: white;
     border: none;
     padding: 6px 12px;
-    border-radius: 6px;
+    border-radius: 4px;
     cursor: pointer;
     font-size: 13px;
   }
@@ -262,6 +262,9 @@ html[data-theme="dark"] .top-link {
 html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
 
 /* Bảng nằm trong khung cuộn bo tròn (dùng chung style.css) */
+.table-scroll {
+  border-radius: 0;
+}
 .table-scroll > table {
   border-radius: 0;
   box-shadow: none;

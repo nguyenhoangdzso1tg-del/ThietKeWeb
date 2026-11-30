@@ -118,8 +118,8 @@
     <i class="fa-solid fa-arrow-left"></i> Quay lại
   </button>
 
-  <button onclick="exportExcel()" class="btn-base btn-send" data-admin-only
-     style="display:none;"></i> Gửi
+  <button onclick="exportExcel()" class="btn-base btn-send">
+    <i class="fa-solid fa-paper-plane"></i> Gửi
   </button>
 
   
@@ -203,6 +203,15 @@ if (profile) {
 
   // Hiện avatar + ẩn/hiện nút theo quyền (admin / quản lí / người dùng)
   applyProfileUI(profile);
+
+  // Luôn giữ các nút thao tác cơ bản cho mọi tài khoản đã duyệt
+  ["danhsach.html", "calendar.html"].forEach((href) => {
+    const el = document.querySelector('#sidebar a[href="' + href + '"]');
+    if (el) el.style.display = "inline-flex";
+  });
+  const sendEl = document.querySelector('#sidebar button[onclick="exportExcel()"]');
+  if (sendEl) sendEl.style.display = "inline-flex";
+
   const doorAvatar = document.getElementById("doorAvatar");
   if (doorAvatar) doorAvatar.src = profile.photoURL || DEFAULT_AVATAR;
 
@@ -930,7 +939,7 @@ async function loadStudents() {
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
     font-size: 14px;
   }
-  /* mở menu: 3 icon xếp dọc dưới nút ☰ (Đổi người nhập | Quản lí SV | Thành tích) */
+  /* mở menu: 3 icon xếp dọc dưới nút ☰ */
   body.mobile-nav-open #doorBtn { display: flex; }
   body.mobile-nav-open #svBtn   { display: flex; top: 94px; }
   body.mobile-nav-open #cupBtn  { display: flex; top: 138px; }

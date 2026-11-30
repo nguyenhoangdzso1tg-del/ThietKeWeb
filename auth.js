@@ -27,6 +27,41 @@ const logoutBtn = document.getElementById("logoutBtn");
 const msg = document.getElementById("msg");
 const themeToggle = document.getElementById("themeToggle");
 
+/* ---------- Trình duyệt trong app (Zalo/FB/...): Google hay bị chặn ---------- */
+function detectInAppBrowser() {
+  const ua = navigator.userAgent || "";
+  if (/Zalo/i.test(ua)) return "Zalo";
+  if (/Messenger|FBAN|FBAV|FB_IAB/i.test(ua)) return "Messenger/Facebook";
+  if (/MicroMessenger/i.test(ua)) return "WeChat";
+  if (/Line\//i.test(ua)) return "LINE";
+  if (/Telegram/i.test(ua)) return "Telegram";
+  return "";
+}
+const inAppBrowser = detectInAppBrowser();
+
+function showInAppWarning() {
+  if (!inAppBrowser || !msg) return;
+  setMsg(
+    "Bạn đang mở web trong trình duyệt của <b>" + inAppBrowser + "</b>. " +
+    "Google đăng nhập thường bị chặn popup/cookie ở đây.<br>" +
+    "Bấm <b>⋯ / ⋮</b> → <b>Mở bằng Chrome/Safari</b> rồi thử lại.<br>" +
+    '<button type="button" class="copy-link-btn" id="copyLinkBtn">Sao chép link này</button>',
+    "error"
+  );
+}
+
+if (msg) {
+  msg.addEventListener("click", async (e) => {
+    if (!e.target.closest("#copyLinkBtn")) return;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      e.target.textContent = "Đã sao chép ✅";
+    } catch (_) {
+      window.prompt("Sao chép link này:", location.href);
+    }
+  });
+}
+
 /* ---------- Trang sẽ quay lại sau khi đăng nhập ---------- */
 function safeNext() {
   const raw = new URLSearchParams(location.search).get("next") || "";
@@ -49,6 +84,7 @@ function showLogin() {
   loginView.classList.remove("hidden");
   pendingView.classList.add("hidden");
   setMsg("");
+  showInAppWarning();
 }
 
 function showPending(profile) {
@@ -112,6 +148,11 @@ async function routeUser(user, forceRefresh) {
 
 /* ---------- Đăng nhập Google ---------- */
 googleBtn.addEventListener("click", async () => {
+  if (inAppBrowser) {
+    showInAppWarning();
+    return;
+  }
+
   setMsg("");
   googleBtn.disabled = true;
   const old = googleBtn.innerHTML;
