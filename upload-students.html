@@ -36,7 +36,7 @@
   <script type="module">
     import { db } from "./firebase.js";
     import { requireApproved } from "./app-auth.js";
-    import { makeSearchTokens } from "./student-data.js";
+    import { makeSearchTokens, invalidateSearchIndex } from "./student-data.js";
     import {
       doc,
       writeBatch
@@ -122,6 +122,7 @@
           log("Đã ghi: " + done + " / " + list.length);
         }
 
+        invalidateSearchIndex(); // lần tìm tiếp theo sẽ đọc lại danh sách mới
         log("XONG. Upload thành công " + list.length + " SV.", "ok");
         log("Có thể đóng trang này. Không cần chạy lại trừ khi đổi JSON lớn.", "ok");
       } catch (e) {

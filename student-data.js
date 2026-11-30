@@ -2,7 +2,8 @@
  * Tối ưu dữ liệu sinh viên cho Firestore (gói miễn phí):
  * - Chỉ đọc 1 document nhỏ "meta/studentTree" để dựng cây Khoa → Khóa → Lớp.
  * - Danh sách sinh viên của 1 lớp chỉ được tải khi người dùng mở đúng lớp đó.
- * - Tìm kiếm dùng searchTokens + array-contains (không dấu, tìm được tên riêng).
+ * - Tìm tên bằng chỉ mục cục bộ (bỏ dấu, tìm được tên ở giữa họ tên) — không cần backfill.
+ *   searchTokens vẫn được dùng khi có để lấy kết quả mới nhất từ Firestore.
  * - "Tải toàn bộ" chỉ chạy khi người dùng chủ động bấm (có cảnh báo lượt đọc).
  * - Lần đầu chưa có meta/studentTree: tự dựng 1 lần rồi lưu lại (nếu có quyền).
  */
@@ -35,6 +36,10 @@ const META_TTL = 2 * 60 * 60 * 1000;    // 2 giờ (thay vì 24 giờ)
 const CLASS_TTL = 2 * 60 * 60 * 1000;   // 2 giờ
 const ALL_TTL = 2 * 60 * 60 * 1000;     // 2 giờ
 
+// Chỉ mục tìm kiếm cục bộ: đọc students 1 lần, lưu máy để gõ tên là ra ngay.
+const SEARCH_INDEX_CACHE_KEY = "vp_student_search_index_v4";
+const SEARCH_INDEX_TTL = 2 * 60 * 60 * 1000;  // 2 giờ, cùng chuỗi cache khác
+
 function readLocal(key) {
   try {
     return JSON.parse(localStorage.getItem(key) || "null");
@@ -62,6 +67,8 @@ let treePromise = null;
 const classMemory = new Map();
 const classPromise = new Map();
 const searchMemory = new Map();
+let searchIndexMemory = null;
+let searchIndexPromise = null;
 
 function cleanTree(raw) {
   const tree = {};
@@ -280,6 +287,7 @@ function normalizeStudent(d) {
 function foldText(value) {
   return String(value || "")
     .toLowerCase()
+    .replace(/[đĐ]/g, "d")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
@@ -300,6 +308,57 @@ export function makeSearchTokens(student) {
   return [...tokens].slice(0, 400); // tránh phình document
 }
 
+function studentHaystack(sv) {
+  return foldText([sv.tenSV, sv.maSV, sv.lop, sv.khoaHoc, sv.khoa].join(" "));
+}
+
+/* Đọc toàn bộ students 1 lần rồi lưu máy. Tìm được "Bảo" dù tên lưu là
+   "Nguyễn Bảo...", dù gõ "bao" / "BAO" / "Bảo". Không cần backfill searchTokens. */
+async function getSearchIndex() {
+  if (searchIndexMemory) return searchIndexMemory;
+
+  const cached = readLocal(SEARCH_INDEX_CACHE_KEY);
+  const hasCache = cached && Array.isArray(cached.list);
+  if (hasCache && isFresh(cached, SEARCH_INDEX_TTL)) {
+    searchIndexMemory = cached.list;
+    return searchIndexMemory;
+  }
+
+  if (searchIndexPromise) return searchIndexPromise;
+
+  searchIndexPromise = (async () => {
+    try {
+      const snap = await getDocs(collection(db, "students"));
+      const list = [];
+      snap.forEach((d) => list.push(normalizeStudent(d)));
+      searchIndexMemory = list;
+      writeLocal(SEARCH_INDEX_CACHE_KEY, { at: Date.now(), list });
+      return list;
+    } catch (e) {
+      // Mất mạng nhưng vẫn có cache cũ → dùng cache, không chặn tìm kiếm.
+      if (hasCache) {
+        searchIndexMemory = cached.list;
+        return searchIndexMemory;
+      }
+      throw e;
+    }
+  })().finally(() => {
+    searchIndexPromise = null;
+  });
+
+  return searchIndexPromise;
+}
+
+export function invalidateSearchIndex() {
+  searchIndexMemory = null;
+  searchIndexPromise = null;
+  try {
+    localStorage.removeItem(SEARCH_INDEX_CACHE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function searchStudents(keyword, max = 20) {
   const kw = String(keyword || "").trim();
   const folded = foldText(kw);
@@ -310,21 +369,37 @@ export async function searchStudents(keyword, max = 20) {
   const mem = searchMemory.get(memKey);
   if (mem && Date.now() - mem.at < 5 * 60 * 1000) return mem.list;
 
-  const firstToken = queryTokens[0];
   const jobs = [];
+  const hasLetters = /[a-z]/.test(folded);
 
-  // Từ đầu tiên ( đã bỏ dấu ) → array-contains: tìm được "Bảo", "Hoàng", "bao", "hoang".
+  // 1) Chỉ mục cục bộ — nguồn chính cho tìm theo tên.
+  if (hasLetters) {
+    jobs.push(
+      getSearchIndex()
+        .then((list) =>
+          list.filter((sv) => {
+            const hay = studentHaystack(sv);
+            return queryTokens.every((t) => hay.includes(t));
+          })
+        )
+        .catch(() => [])
+    );
+  } else {
+    jobs.push(Promise.resolve([]));
+  }
+
+  // 2) searchTokens (khi đã có) → lấy thêm kết quả mới nhất từ Firestore.
   jobs.push(
     getDocs(
       query(
         collection(db, "students"),
-        where("searchTokens", "array-contains", firstToken),
+        where("searchTokens", "array-contains", queryTokens[0]),
         limit(max * 4)
       )
     ).catch(() => null)
   );
 
-  // Mã SV vẫn giữ thêm prefix để gõ "TH24..." ra đúng mã.
+  // 3) Mã SV: giữ prefix để gõ "TH24..." ra đúng mã.
   if (/[0-9]/.test(kw)) {
     [...new Set([kw, kw.toUpperCase()])].forEach((v) => {
       jobs.push(
@@ -341,10 +416,14 @@ export async function searchStudents(keyword, max = 20) {
     });
   }
 
-  const snaps = await Promise.all(jobs);
+  const [localHits, tokenSnap, ...idSnaps] = await Promise.all(jobs);
   const map = new Map();
 
-  snaps.forEach((snap) => {
+  localHits.forEach((sv) => {
+    if (sv && sv.maSV) map.set(sv.maSV, sv);
+  });
+
+  [tokenSnap, ...idSnaps].forEach((snap) => {
     if (!snap) return;
     snap.forEach((d) => {
       const item = normalizeStudent(d);
@@ -352,41 +431,17 @@ export async function searchStudents(keyword, max = 20) {
     });
   });
 
-  // Các từ còn lại lọc locally (Firestore chỉ cho 1 array-contains / query).
-  let list = [...map.values()].filter((sv) => {
-    const hay = foldText(
-      [sv.tenSV, sv.maSV, sv.lop, sv.khoaHoc, sv.khoa].join(" ")
-    );
-    return queryTokens.every((t) => hay.includes(t));
-  });
+  // Lọc lại sau khi gộp: mọi từ khóa đều phải khớp tên/mã/lớp/khóa/khoa.
+  const list = [...map.values()]
+    .filter((sv) => queryTokens.every((t) => studentHaystack(sv).includes(t)))
+    .sort((a, b) => {
+      const aExact = foldText(a.tenSV) === folded ? 0 : 1;
+      const bExact = foldText(b.tenSV) === folded ? 0 : 1;
+      if (aExact !== bExact) return aExact - bExact;
+      return String(a.tenSV || "").localeCompare(String(b.tenSV || ""), "vi");
+    })
+    .slice(0, max);
 
-  // Fallback cho dữ liệu cũ chưa có searchTokens: prefix tên như trước.
-  if (list.length === 0 && !/[0-9]/.test(kw)) {
-    const variants = [...new Set([kw, kw.charAt(0).toUpperCase() + kw.slice(1)])];
-    const oldSnaps = await Promise.all(
-      variants.map((v) =>
-        getDocs(
-          query(
-            collection(db, "students"),
-            orderBy("tenSV"),
-            startAt(v),
-            endAt(v + "\uf8ff"),
-            limit(max)
-          )
-        ).catch(() => null)
-      )
-    );
-    oldSnaps.forEach((snap) => {
-      if (!snap) return;
-      snap.forEach((d) => {
-        const item = normalizeStudent(d);
-        if (!map.has(item.maSV)) map.set(item.maSV, item);
-      });
-    });
-    list = [...map.values()].slice(0, max);
-  }
-
-  list = list.slice(0, max);
   searchMemory.set(memKey, { at: Date.now(), list });
   return list;
 }
@@ -416,6 +471,7 @@ export function invalidateClassCaches() {
   classMemory.clear();
   classPromise.clear();
   searchMemory.clear();
+  invalidateSearchIndex();
 
   try {
     const keys = [];

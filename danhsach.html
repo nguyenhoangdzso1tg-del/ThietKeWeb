@@ -2,7 +2,6 @@
 <html lang="vi">
 <head>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="theme.css">
@@ -279,6 +278,7 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
 }
 </style>
   <script src="ui.js"></script>
+  <script src="app-shell.js"></script>
 </head>
 <body>
 <div class="topbar">
@@ -288,10 +288,10 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
     <span class="top-short">Quay lại</span>
   </a>
   <div class="topbar-right">
-    <a href="profile.html" class="top-link" title="Hồ sơ">
+    <a href="profile.html" class="top-link" aria-label="Hồ sơ" title="Hồ sơ">
       <i class="fa-solid fa-user"></i><span>Hồ sơ</span>
     </a>
-    <a href="admin.html" class="top-link" data-admin-only style="display:none;" title="Quản trị">
+    <a href="admin.html" class="top-link" data-admin-only style="display:none;" aria-label="Quản trị" title="Quản trị">
       <i class="fa-solid fa-users-gear"></i><span>Quản trị</span>
     </a>
   </div>
@@ -303,7 +303,26 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
     <input type="date" id="filterDate">
     <button class="filter-btn" id="btnFilter">Lọc</button>
     <button class="filter-btn gray" id="btnClear">Tất cả</button>
-        
+
+    <div class="quick-range" role="group" aria-label="Lọc nhanh theo khoảng ngày">
+      <button type="button" class="filter-btn gray" data-range="today">Hôm nay</button>
+      <button type="button" class="filter-btn gray" data-range="week">Tuần này</button>
+      <button type="button" class="filter-btn gray" data-range="month">Tháng này</button>
+    </div>
+    <select id="filterLop" class="filter-select" aria-label="Lọc theo lớp">
+      <option value="">Tất cả lớp</option>
+    </select>
+    <select id="filterType" class="filter-select" aria-label="Lọc theo loại vi phạm">
+      <option value="">Tất cả vi phạm</option>
+      <option value="Đi trễ">Đi trễ</option>
+      <option value="Mang dép">Mang dép</option>
+      <option value="Hút thuốc">Hút thuốc</option>
+      <option value="Sai đồng phục">Sai đồng phục</option>
+      <option value="Không thẻ sinh viên">Không thẻ sinh viên</option>
+      <option value="Vắng có phép">Vắng có phép</option>
+      <option value="Vắng không phép">Vắng không phép</option>
+      <option value="Vắng chào cờ">Vắng chào cờ</option>
+    </select>
 
     <!-- Chỉ hiện khi đã Lọc 1 ngày -->
     <button type="button" class="filter-btn" id="btnExport"
@@ -347,8 +366,19 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
   <div id="paginationTop"></div>
 </div>
 
-<div class="table-scroll">
-  <table border="1">
+<div class="table-tools">
+  <span id="pageInfo" role="status" aria-live="polite">Đang tải…</span>
+  <label for="perPageSelect">Số dòng/trang:
+    <select id="perPageSelect" aria-label="Số dòng mỗi trang">
+      <option value="25">25</option>
+      <option value="50" selected>50</option>
+      <option value="100">100</option>
+    </select>
+  </label>
+</div>
+
+<div class="table-scroll data-scroll">
+  <table id="listTable" class="data-table">
     <thead>
     <tr>
       <th class="col-select" id="thSelect">
@@ -464,7 +494,7 @@ function goBackWeb1() {
 }
 </style>
 <script type="module" src="list.js"></script>
-<div id="undoToast" style="
+<div id="undoToast" role="status" aria-live="polite" style="
   position: fixed;
   bottom: 20px;
   left: 20px;

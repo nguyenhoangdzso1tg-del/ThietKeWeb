@@ -15,7 +15,7 @@
 
 <body>
 
-<button type="button" class="theme-toggle" id="themeToggle" title="Đổi giao diện sáng / tối">
+<button type="button" class="theme-toggle" id="themeToggle" aria-label="Đổi giao diện sáng / tối" title="Đổi giao diện sáng / tối">
   <i class="fa-solid fa-moon"></i>
 </button>
 
@@ -27,6 +27,7 @@
     </div>
 
     <h1>Hệ thống quản lý vi phạm</h1>
+    <p class="org-name">THUD3 · 9+K5</p>
 
     <!-- ===== CHƯA ĐĂNG NHẬP ===== -->
     <div id="loginView">
@@ -71,7 +72,7 @@
       </div>
     </div>
 
-    <div id="msg" class="msg"></div>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
   </div>
 
   <p class="credit">Nguyen Hoang THUD3 9+K5</p>

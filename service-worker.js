@@ -1,5 +1,5 @@
 /* Service Worker – Quản lí vi phạm (PWA) */
-const CACHE = "quan-li-vi-pham-v73";
+const CACHE = "quan-li-vi-pham-v76";
 
 const ASSETS = [
   "./",
@@ -14,6 +14,8 @@ const ASSETS = [
   "./app-auth.js",
   "./auth.js",
   "./student-data.js",
+  "./excel.js",
+  "./app-shell.js",
   "./profile.html",
   "./profile.js",
   "./admin.html",

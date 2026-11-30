@@ -77,10 +77,30 @@ function init() {
         render();
         return;
       }
+      const roleName = { admin: "Admin", manager: "Quản lí", user: "Người dùng" };
+      const name = user.displayName || user.email || uid;
+      const ok = await ask(
+        "Đổi vai trò của " + name + " từ " + (roleName[user.role] || user.role) +
+        " sang " + (roleName[newRole] || newRole) + "?",
+        { title: "Xác nhận đổi vai trò", okText: "Đổi vai trò" }
+      );
+      if (!ok) {
+        render();
+        return;
+      }
       await saveUser(uid, { role: newRole }, "Đã đổi vai trò");
     }
 
     if (el.dataset.action === "coso") {
+      const name = user.displayName || user.email || uid;
+      const ok = await ask(
+        "Đổi cơ sở của " + name + " thành " + (el.value || "(chưa gán)") + "?",
+        { title: "Xác nhận đổi cơ sở", okText: "Cập nhật" }
+      );
+      if (!ok) {
+        render();
+        return;
+      }
       await saveUser(uid, { coso: el.value }, "Đã cập nhật cơ sở");
     }
   });

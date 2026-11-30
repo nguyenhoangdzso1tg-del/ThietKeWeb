@@ -1,5 +1,6 @@
 import { db } from "./firebase.js";
 import { requireApproved, applyProfileUI } from "./app-auth.js";
+import { loadXlsx } from "./excel.js";
 
 import {
   collection,
@@ -197,8 +198,12 @@ function renderCalendar(month, year) {
                 // Các ô sau khi hết ngày tháng
                 cell.classList.add('inactive');
             } else {
-    // 1. Hiển thị số ngày
-    cell.innerText = date;
+    // 1. Hiển thị số ngày (span riêng để chấm báo không lẫn vào chữ số)
+    cell.textContent = "";
+    const dayNum = document.createElement("span");
+    dayNum.className = "day-num";
+    dayNum.textContent = date;
+    cell.appendChild(dayNum);
 
     // 2. Gắn dữ liệu ngày / tháng / năm vào ô
     cell.dataset.day = date;
@@ -219,7 +224,34 @@ function renderCalendar(month, year) {
         calendarBody.appendChild(row);
     }
     monthYearLabel.innerText = months[month] + ' ' + year;
+    refreshDayBadges();
 }
+
+/* Chấm số bản ghi đã tải được cho mỗi ngày (không gọi thêm Firestore). */
+function refreshDayBadges() {
+  document.querySelectorAll("#calendar-body td[data-day]").forEach(cell => {
+    const old = cell.querySelector(".day-badge");
+    if (old) old.remove();
+
+    const dateStr = cell.dataset.year + "-" +
+      String(cell.dataset.month).padStart(2, "0") + "-" +
+      String(cell.dataset.day).padStart(2, "0");
+
+    const cached = readDayCache(dayCacheKey(dateStr));
+    const list = (cached && Array.isArray(cached.list))
+      ? cached.list
+      : (dateMemory.get(COSO + "|" + dateStr) || []);
+    const count = list.length;
+    if (!count) return;
+
+    const badge = document.createElement("span");
+    badge.className = "day-badge";
+    badge.textContent = count > 9 ? "9+" : String(count);
+    badge.title = count + " bản ghi vi phạm";
+    cell.appendChild(badge);
+  });
+}
+
 const VIOLATION_TYPES = [
   "Đi trễ",
   "Hút thuốc",
@@ -316,6 +348,21 @@ function escapeHtml(s) {
     .replace(/"/g, "&quot;");
 }
 
+/* Gắn data-label từ <thead> để CSS biến mỗi dòng thành thẻ trên điện thoại.
+   Các cột lỗi = 0 được gắn .viol-zero để ẩn, chỉ hiện lỗi có phát sinh. */
+function decorateViolationRow(tr, tableId, firstViolationIndex) {
+  const table = document.getElementById(tableId);
+  if (!table) return;
+  const heads = Array.from(table.querySelectorAll("thead th")).map(th => th.textContent.trim());
+  Array.from(tr.children).forEach((td, i) => {
+    td.dataset.label = heads[i] || "";
+    if (i >= firstViolationIndex && i <= firstViolationIndex + 8) {
+      const n = Number(td.textContent.trim()) || 0;
+      td.classList.add(n > 0 ? "viol-badge" : "viol-zero");
+    }
+  });
+}
+
 // Cột "Chi tiết khác": tên các lỗi gõ tay (cột "Khác" chỉ chứa số để Excel cộng được)
 function khacNamesHtml(khac) {
   const arr = khac || [];
@@ -351,6 +398,7 @@ function renderTable(list) {
       <td><b>${v.tong}</b></td>
     `;
 
+    decorateViolationRow(tr, "violationTable", 7);
     tbody.appendChild(tr);
   });
 
@@ -370,6 +418,7 @@ async function loadMultiDays({ force = false } = {}) {
     const allData = await getSelectedViolations({ force });
     const grouped = groupViolations(allData);
     renderTable(grouped);
+    refreshDayBadges();
   } catch (e) {
     console.error(e);
     notify(
@@ -507,25 +556,39 @@ function coerceNumericCells(ws) {
   return ws;
 }
 
-document.getElementById("exportExcelBtn").addEventListener("click", () => {
-    const table = document.getElementById("violationTable");
+async function exportTableToExcel(tableId, sheetName, fileNamePrefix) {
+    const table = document.getElementById(tableId);
 
     if (!table || table.rows.length <= 1) {
-        notify("Không có dữ liệu để xuất!");
+        notify("Không có dữ liệu để xuất!", "warn");
         return;
     }
 
-    const aoa = [[ "Cơ sở: " + COSO ]]; // dòng cơ sở ở trên đầu
-    table.querySelectorAll("tr").forEach(tr => {
-        aoa.push(Array.from(tr.children).map(td => td.innerText.trim()));
-    });
+    try {
+        notify("Đang chuẩn bị file Excel…", "info");
+        const XLSX = await loadXlsx();
 
-    const ws = coerceNumericCells(XLSX.utils.aoa_to_sheet(aoa));
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Vi phạm");
+        const aoa = [[ "Cơ sở: " + COSO ]];
+        table.querySelectorAll("tr").forEach(tr => {
+            // textContent không bị ảnh hưởng bởi CSS thẻ trên điện thoại
+            aoa.push(Array.from(tr.children).map(td => td.textContent.trim()));
+        });
 
-    const fileName = "vi_pham_" + COSO.replace(" ", "_") + "_" + new Date().toISOString().slice(0,10) + ".xlsx";
-    XLSX.writeFile(wb, fileName);
+        const ws = coerceNumericCells(XLSX.utils.aoa_to_sheet(aoa));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+
+        const fileName = fileNamePrefix + "_" + COSO.replace(" ", "_") + "_" +
+            new Date().toISOString().slice(0, 10) + ".xlsx";
+        XLSX.writeFile(wb, fileName);
+        notify("Đã xuất " + (aoa.length - 2) + " bản ghi.", "success");
+    } catch (e) {
+        notify("Xuất Excel thất bại: " + (e.message || e), "error");
+    }
+}
+
+document.getElementById("exportExcelBtn").addEventListener("click", () => {
+    exportTableToExcel("violationTable", "Vi phạm", "vi_pham");
 });
 function groupMultiDays(data) {
   const map = {};
@@ -589,6 +652,7 @@ function renderMergeTable(list) {
       <td><b>${v.tong}</b></td>
     `;
 
+    decorateViolationRow(tr, "mergeTable", 6);
     tbody.appendChild(tr);
   });
 }
@@ -613,22 +677,5 @@ document.getElementById("mergeBtn").addEventListener("click", async () => {
   }
 });
 document.getElementById("exportExcelBtn2").addEventListener("click", () => {
-    const table = document.getElementById("mergeTable");
-
-    if (!table || table.rows.length <= 1) {
-        notify("Không có dữ liệu để xuất!");
-        return;
-    }
-
-    const aoa = [[ "Cơ sở: " + COSO ]]; // dòng cơ sở ở trên đầu
-    table.querySelectorAll("tr").forEach(tr => {
-        aoa.push(Array.from(tr.children).map(td => td.innerText.trim()));
-    });
-
-    const ws = coerceNumericCells(XLSX.utils.aoa_to_sheet(aoa));
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Bảng gộp");
-
-    const fileName = "bang_gop_" + COSO.replace(" ", "_") + "_" + new Date().toISOString().slice(0,10) + ".xlsx";
-    XLSX.writeFile(wb, fileName);
+    exportTableToExcel("mergeTable", "Bảng gộp", "bang_gop");
 });

@@ -14,6 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#1e40af">
   <script src="ui.js"></script>
+  <script src="app-shell.js"></script>
 </head>
 
 <body class="bg-gray-100 min-h-screen">
@@ -733,11 +734,21 @@ function toggleMobileNav(){
     const open = document.body.classList.toggle("mobile-nav-open");
     const icon = document.getElementById("menuIcon");
     if(icon) icon.className = open ? "fa-solid fa-xmark" : "fa-solid fa-bars";
+    const menu = document.getElementById("menuBtn");
+    if(menu) {
+        menu.setAttribute("aria-expanded", String(open));
+        menu.setAttribute("aria-label", open ? "Đóng menu" : "Mở menu");
+    }
 }
 function mobileNavOff(){
     document.body.classList.remove("mobile-nav-open");
     const icon = document.getElementById("menuIcon");
     if(icon) icon.className = "fa-solid fa-bars";
+    const menu = document.getElementById("menuBtn");
+    if(menu) {
+        menu.setAttribute("aria-expanded", "false");
+        menu.setAttribute("aria-label", "Mở menu");
+    }
 }
 //==================================TÌM KIẾM==============================================
 let globalSearchTimer = null;
@@ -748,6 +759,7 @@ function globalSearchSV() {
 function normText(s) {
   return String(s || "")
     .toLowerCase()
+    .replace(/[đĐ]/g, "d")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/\s+/g, " ")
@@ -1075,22 +1087,22 @@ async function loadStudents() {
 </style>
 
 <!-- NÚT MENU 3 GẠCH ☰ (chỉ điện thoại) -->
-<button id="menuBtn" class="btn-glass" onclick="toggleMobileNav()" title="Menu">
+<button id="menuBtn" class="btn-glass" onclick="toggleMobileNav()" aria-label="Mở menu" aria-expanded="false" aria-controls="doorBtn svBtn cupBtn" title="Menu">
   <i id="menuIcon" class="fa-solid fa-bars"></i>
 </button>
 
 <!-- NÚT TRÒN HỒ SƠ CÁ NHÂN (avatar) -->
-<button id="doorBtn" class="icon-btn btn-glass" onclick="mobileNavOff(); openProfile()" title="Hồ sơ cá nhân">
+<button id="doorBtn" class="icon-btn btn-glass" onclick="mobileNavOff(); openProfile()" aria-label="Hồ sơ cá nhân" title="Hồ sơ cá nhân">
   <img id="doorAvatar" alt="Hồ sơ" style="width:100%;height:100%;border-radius:9999px;object-fit:cover;">
 </button>
 
 <!-- NÚT TRÒN QUẢN LÍ SINH VIÊN (chỉ admin/quản lí) -->
-<button id="svBtn" class="icon-btn btn-glass" data-manager-only onclick="mobileNavOff(); openQuanlySV()" title="Quản lí sinh viên">
+<button id="svBtn" class="icon-btn btn-glass" data-manager-only onclick="mobileNavOff(); openQuanlySV()" aria-label="Quản lí sinh viên" title="Quản lí sinh viên">
   <i class="fa-solid fa-user-graduate"></i>
 </button>
 
 <!-- NÚT CÚP: xếp hạng người nhập (điện thoại: trong menu ☰ / máy tính: dưới sidebar) -->
-<button id="cupBtn" class="cup-btn btn-glass" onclick="mobileNavOff(); openRanking()" title="Xếp hạng người nhập">
+<button id="cupBtn" class="cup-btn btn-glass" onclick="mobileNavOff(); openRanking()" aria-label="Xếp hạng người nhập" title="Xếp hạng người nhập">
   <svg class="cup-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <path d="M6.4 5.2C4.4 6 3.6 7.7 4.1 9.3c.4 1.4 2 2 3.4 1.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
     <path d="M17.6 5.2c2 .8 2.8 2.5 2.3 4.1-.4 1.4-2 2-3.4 1.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>

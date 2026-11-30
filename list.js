@@ -1,5 +1,6 @@
 import { db } from "./firebase.js";
 import { requireApproved, canManage, applyProfileUI } from "./app-auth.js";
+import { loadXlsx } from "./excel.js";
 import {
   collection,
   onSnapshot,
@@ -203,12 +204,102 @@ function getCurrentDisplayData() {
   return allData;
 }
 
+/* ===== LỌC NHANH: khoảng ngày / lớp / loại vi phạm ===== */
+let activeRange = null;   // 'today' | 'week' | 'month' | null
+let extraLop = "";
+let extraType = "";
+
+function dateStr(d) {
+  return d.getFullYear() + "-" +
+    String(d.getMonth() + 1).padStart(2, "0") + "-" +
+    String(d.getDate()).padStart(2, "0");
+}
+
+function applyExtraFilters(list) {
+  const now = new Date();
+  const today = dateStr(now);
+  const weekStart = new Date(now);
+  weekStart.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  const week = dateStr(weekStart);
+  const month = today.slice(0, 7);
+
+  return (list || []).filter(v => {
+    const ngay = String(v.ngay || "");
+    if (activeRange === "today" && ngay !== today) return false;
+    if (activeRange === "week" && (ngay < week || ngay > today)) return false;
+    if (activeRange === "month" && ngay.slice(0, 7) !== month) return false;
+    if (extraLop && String(v.lop || "") !== extraLop) return false;
+    if (extraType && !String(v.vipham || "").includes(extraType)) return false;
+    return true;
+  });
+}
+
+function refreshFilterHandlers() {
+  document.querySelectorAll("[data-range]").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.range === activeRange);
+  });
+}
+
+function populateLopOptions(list) {
+  const select = document.getElementById("filterLop");
+  if (!select) return;
+  const current = select.value;
+  const lops = [...new Set((list || []).map(v => String(v.lop || "")).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "vi"));
+  select.textContent = "";
+  const all = document.createElement("option");
+  all.value = "";
+  all.textContent = "Tất cả lớp";
+  select.appendChild(all);
+  lops.forEach(l => {
+    const opt = document.createElement("option");
+    opt.value = l;
+    opt.textContent = l;
+    select.appendChild(opt);
+  });
+  if (lops.includes(current)) select.value = current;
+  else {
+    select.value = "";
+    extraLop = "";
+  }
+}
+
+document.querySelectorAll("[data-range]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    activeRange = activeRange === btn.dataset.range ? null : btn.dataset.range;
+    refreshFilterHandlers();
+    currentPage = 1;
+    renderTable(getCurrentDisplayData());
+  });
+});
+
+const filterLopEl = document.getElementById("filterLop");
+if (filterLopEl) {
+  filterLopEl.addEventListener("change", () => {
+    extraLop = filterLopEl.value;
+    currentPage = 1;
+    renderTable(getCurrentDisplayData());
+  });
+}
+
+const filterTypeEl = document.getElementById("filterType");
+if (filterTypeEl) {
+  filterTypeEl.addEventListener("change", () => {
+    extraType = filterTypeEl.value;
+    currentPage = 1;
+    renderTable(getCurrentDisplayData());
+  });
+}
+
 function renderTable(data) {
   tbody.innerHTML = "";
+  populateLopOptions(data);
+  refreshFilterHandlers();
 
+  const filteredData = applyExtraFilters(data);
   const colCount = 12; // bảng luôn có 12 cột (cột checkbox vẫn giữ chỗ dù ẩn)
 
-  if (data.length === 0) {
+  if (filteredData.length === 0) {
     tbody.innerHTML = `
       <tr>
         <td colspan="${colCount}" class="empty">
@@ -216,16 +307,17 @@ function renderTable(data) {
         </td>
       </tr>
     `;
+    updatePageInfo("Tổng 0 bản ghi");
     return;
   }
 
-  let displayData = data;
+  let displayData = filteredData;
 
   // Chỉ phân trang khi "Tất cả"
   if (!isFiltering) {
     const start = (currentPage - 1) * perPage;
     const end = start + perPage;
-    displayData = data.slice(start, end);
+    displayData = filteredData.slice(start, end);
   }
 
   displayData.forEach(v => {
@@ -252,16 +344,27 @@ function renderTable(data) {
     tr.appendChild(selectCell);
 
     // Mọi giá trị từ Firestore đều đưa qua textContent → chặn stored XSS.
+    // data-label dùng để hiển thị dạng thẻ trên điện thoại.
     [
-      v.maSV, v.hoTen, v.lop, v.khoaHoc, v.khoa,
-      v.ngay, v.buoi, v.vipham, time, v.nguoiNhap || "—"
-    ].forEach((value) => {
+      ["Mã SV", v.maSV],
+      ["Họ tên", v.hoTen],
+      ["Lớp", v.lop],
+      ["Khóa", v.khoaHoc],
+      ["Khoa", v.khoa],
+      ["Ngày", v.ngay],
+      ["Buổi", v.buoi],
+      ["Vi phạm", v.vipham],
+      ["Thời gian nhập", time],
+      ["Người nhập", v.nguoiNhap || "—"]
+    ].forEach(([label, value]) => {
       const td = document.createElement("td");
+      td.dataset.label = label;
       td.textContent = value == null ? "" : String(value);
       tr.appendChild(td);
     });
 
     const deleteCell = document.createElement("td");
+    deleteCell.dataset.label = "";
     if (canDelete) {
       const btn = document.createElement("button");
       btn.className = "btn-delete";
@@ -287,10 +390,11 @@ function renderTable(data) {
 
   // Chỉ render pagination khi "Tất cả"
   if (!isFiltering) {
-    renderPagination(data.length);
+    renderPagination(filteredData.length);
   } else {
     document.getElementById("pagination").innerHTML = "";
     document.getElementById("paginationTop").innerHTML = "";
+    updatePageInfo("Đang lọc: " + filteredData.length + " bản ghi · tất cả trên 1 trang");
   }
 }
 
@@ -352,11 +456,17 @@ document.getElementById("btnClear").onclick = () => {
 
 let currentFilterDate = null;
 let currentPage = 1;
-const perPage = 50;
+let perPage = 50;
 let isFiltering = false;
+
+function updatePageInfo(text) {
+  const el = document.getElementById("pageInfo");
+  if (el) el.textContent = text;
+}
 
 function renderPagination(totalItems) {
   const totalPages = Math.ceil(totalItems / perPage);
+  updatePageInfo("Tổng " + totalItems + " bản ghi · Trang " + currentPage + "/" + Math.max(1, totalPages));
 
   const containerBottom = document.getElementById("pagination");
   const containerTop = document.getElementById("paginationTop");
@@ -419,6 +529,16 @@ function renderPagination(totalItems) {
 
   render(containerTop);
   render(containerBottom);
+}
+
+const perPageSelect = document.getElementById("perPageSelect");
+if (perPageSelect) {
+  perPageSelect.addEventListener("change", () => {
+    const n = Number(perPageSelect.value);
+    perPage = n > 0 ? n : 50;
+    currentPage = 1;
+    renderTable(getCurrentDisplayData());
+  });
 }
 
 /* ===== UNDO (giữ nguyên single delete) ===== */
@@ -701,23 +821,31 @@ function coerceNumericCells(ws) {
   return ws;
 }
 
-function exportExcel(list, emptyMsg, fileNameSuffix) {
+async function exportExcel(list, emptyMsg, fileNameSuffix) {
   if (!list.length) {
-    notify(emptyMsg || "Không có dữ liệu để xuất!");
+    notify(emptyMsg || "Không có dữ liệu để xuất!", "warn");
     return;
   }
 
-  const rows = makeExcelRows(list);
-  const columns = Object.keys(rows[0]);
-  const aoa = [[ "Cơ sở: " + COSO ], []];
-  aoa.push(columns);
-  rows.forEach(r => aoa.push(columns.map(c => r[c])));
+  try {
+    notify("Đang chuẩn bị file Excel…", "info");
+    const XLSX = await loadXlsx();
 
-  const ws = coerceNumericCells(XLSX.utils.aoa_to_sheet(aoa));
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Vi phạm");
-  const fileName = "vi_pham_" + COSO.replace(" ", "_") + "_" + currentFilterDate + (fileNameSuffix || "") + ".xlsx";
-  XLSX.writeFile(wb, fileName);
+    const rows = makeExcelRows(list);
+    const columns = Object.keys(rows[0]);
+    const aoa = [[ "Cơ sở: " + COSO ], []];
+    aoa.push(columns);
+    rows.forEach(r => aoa.push(columns.map(c => r[c])));
+
+    const ws = coerceNumericCells(XLSX.utils.aoa_to_sheet(aoa));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Vi phạm");
+    const fileName = "vi_pham_" + COSO.replace(" ", "_") + "_" + currentFilterDate + (fileNameSuffix || "") + ".xlsx";
+    XLSX.writeFile(wb, fileName);
+    notify("Đã xuất " + list.length + " bản ghi.", "success");
+  } catch (e) {
+    notify("Xuất Excel thất bại: " + (e.message || e), "error");
+  }
 }
 
 /* Xuất tất cả các bản ghi đã lọc */

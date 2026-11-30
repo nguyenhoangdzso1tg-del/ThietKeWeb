@@ -1317,3 +1317,188 @@ html[data-theme="dark"] .table-scroll::-webkit-scrollbar-thumb {
     top: 94px;
   }
 }
+
+/* =========================================================
+   LỊCH: chấm số bản ghi đã tải trên từng ngày
+   ========================================================= */
+#calendar-body td {
+  position: relative;
+}
+#calendar-body .day-num {
+  display: inline-block;
+  line-height: 1;
+}
+#calendar-body .day-badge {
+  position: absolute;
+  right: 5px;
+  bottom: 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: var(--ui-primary, #2563eb);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+}
+
+/* Bộ lọc nhanh trên danh sách */
+.quick-range {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.quick-range .filter-btn.active {
+  background: var(--ui-primary, #2563eb) !important;
+  color: #fff !important;
+  border-color: var(--ui-primary, #2563eb) !important;
+}
+.filter-select {
+  min-height: 34px;
+  max-width: 170px;
+  padding: 6px 10px;
+  border: 1px solid var(--theme-border, #e2e8f0);
+  border-radius: 10px;
+  background: var(--theme-input, #f8fafc);
+  color: var(--theme-text, #0f172a);
+  font-size: 13px;
+}
+
+/* Thanh thông tin số bản ghi / số dòng mỗi trang */
+.table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--theme-border, #e2e8f0);
+  border-radius: 12px;
+  background: var(--theme-card, #fff);
+  color: var(--theme-muted, #64748b);
+  font-size: 13px;
+}
+.table-tools select {
+  min-height: 32px;
+  margin-left: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--theme-border, #e2e8f0);
+  border-radius: 8px;
+  background: var(--theme-input, #f8fafc);
+  color: var(--theme-text, #0f172a);
+  font-size: 13px;
+}
+
+/* =========================================================
+   BẢNG: cố định 2 cột đầu trên máy tính, dạng thẻ trên điện thoại
+   ========================================================= */
+@media (min-width: 768px) {
+  /* Header vẫn giữ nền xanh như các cột khác, chỉ thêm sticky */
+  .data-table th:nth-child(2),
+  .data-table th:nth-child(3) {
+    position: sticky;
+    z-index: 5;
+    background: #22419e;
+    color: #fff;
+    box-shadow: 1px 0 0 rgba(255, 255, 255, 0.25);
+  }
+
+  /* Thân bảng: nền thẻ để không lộ dữ liệu phía sau khi cuộn */
+  .data-table td:nth-child(2),
+  .data-table td:nth-child(3) {
+    position: sticky;
+    z-index: 4;
+    background: var(--theme-card, #fff);
+    box-shadow: 1px 0 0 var(--theme-border, #e2e8f0);
+  }
+
+  .data-table th:nth-child(2),
+  .data-table td:nth-child(2) { left: 0; }
+  .data-table th:nth-child(3),
+  .data-table td:nth-child(3) { left: 92px; }
+
+  html[data-theme="dark"] .data-table th:nth-child(2),
+  html[data-theme="dark"] .data-table th:nth-child(3) {
+    background: #1c2a40;
+    color: #e5edf7;
+    box-shadow: 1px 0 0 #25324a;
+  }
+  html[data-theme="dark"] .data-table td:nth-child(2),
+  html[data-theme="dark"] .data-table td:nth-child(3) {
+    background: #111c2e;
+    box-shadow: 1px 0 0 #25324a;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .violation-scroll,
+  .data-scroll {
+    overflow: visible !important;
+    max-height: none !important;
+    padding: 0 !important;
+  }
+  .violation-table thead,
+  .data-table thead { display: none !important; }
+  .violation-table,
+  .violation-table tbody,
+  .violation-table tr,
+  .violation-table td,
+  .data-table,
+  .data-table tbody,
+  .data-table tr,
+  .data-table td {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .violation-table tr,
+  .data-table tr {
+    margin: 10px 0;
+    padding: 10px 12px;
+    border: 1px solid var(--theme-border, #e2e8f0);
+    border-radius: 14px;
+    background: var(--theme-card, #fff);
+    box-shadow: var(--ui-shadow-card, 0 10px 30px rgba(15,23,42,.1));
+  }
+  .violation-table td,
+  .data-table td {
+    border: 0 !important;
+    padding: 7px 0 !important;
+    display: flex !important;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    white-space: normal !important;
+    text-align: right;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .violation-table td::before,
+  .data-table td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    max-width: 45%;
+    color: var(--theme-muted, #64748b);
+    font-weight: 600;
+    text-align: left;
+  }
+  .violation-table td.viol-zero,
+  .violation-table td:empty,
+  .data-table td.col-select:empty,
+  .data-table td:empty { display: none !important; }
+  .violation-table td.viol-badge {
+    margin: 4px 0;
+    padding: 6px 10px !important;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--ui-primary, #2563eb) 12%, transparent);
+    color: var(--ui-primary-dark, #1d4ed8);
+  }
+  .violation-table td.viol-badge::before {
+    color: inherit;
+    opacity: 0.85;
+  }
+}

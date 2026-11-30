@@ -258,8 +258,8 @@ html[data-theme="dark"] .rank-tab.active {
 }
 
 /* ---------- Toast / credit ---------- */
-html[data-theme="dark"] .credit {
-  color: #64748b;
+html[data-theme="dark"] .auth-shell .credit {
+  color: var(--login-credit, #cbd5e1);
 }
 
 /* ---------- Scrollbar ---------- */
@@ -492,5 +492,110 @@ html[data-theme="dark"] .row button.ghost {
   #cupBtn,
   #menuBtn {
     transition: none !important;
+  }
+}
+
+/* =========================================================
+   BỘ BIẾN DÙNG CHUNG + APP SHELL (bottom nav / focus / a11y)
+   Các component mới chỉ dùng biến ở đây, không ghi màu cứng.
+   ========================================================= */
+:root {
+  --ui-primary: #2563eb;
+  --ui-primary-dark: #1d4ed8;
+  --ui-nav-bg: rgba(255, 255, 255, 0.94);
+  --ui-nav-border: #e2e8f0;
+  --ui-nav-text: #64748b;
+  --ui-nav-active: #2563eb;
+  --ui-nav-shadow: 0 -8px 30px rgba(15, 23, 42, 0.12);
+  --ui-radius: 16px;
+  --ui-shadow-card: 0 10px 30px rgba(15, 23, 42, 0.1);
+}
+
+html[data-theme="dark"] {
+  --ui-primary: #60a5fa;
+  --ui-primary-dark: #93c5fd;
+  --ui-nav-bg: rgba(15, 23, 42, 0.96);
+  --ui-nav-border: #25324a;
+  --ui-nav-text: #94a3b8;
+  --ui-nav-active: #93c5fd;
+  --ui-nav-shadow: 0 -8px 30px rgba(0, 0, 0, 0.5);
+  --ui-shadow-card: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+/* Viền focus rõ ràng khi dùng bàn phím */
+:focus-visible {
+  outline: 3px solid var(--ui-primary);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Tailwind text-xs (12px) → tối thiểu 13px để dễ đọc trên điện thoại */
+.text-xs {
+  font-size: 13px !important;
+  line-height: 1.35 !important;
+}
+
+/* Thanh điều hướng dưới cùng (chỉ điện thoại) */
+.app-bottom-nav {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  align-items: stretch;
+  justify-content: space-around;
+  gap: 2px;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  background: var(--ui-nav-bg);
+  border-top: 1px solid var(--ui-nav-border);
+  box-shadow: var(--ui-nav-shadow);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+
+.app-bottom-nav .app-nav-item {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border-radius: 12px;
+  color: var(--ui-nav-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.app-bottom-nav .app-nav-item i {
+  font-size: 19px;
+  line-height: 1;
+}
+
+.app-bottom-nav .app-nav-item.active {
+  color: var(--ui-nav-active);
+  background: color-mix(in srgb, var(--ui-primary) 12%, transparent);
+}
+
+.app-bottom-nav .app-nav-item:hover,
+.app-bottom-nav .app-nav-item:focus-visible {
+  background: color-mix(in srgb, var(--ui-primary) 10%, transparent);
+  color: var(--ui-nav-active);
+}
+
+@media (max-width: 767.98px) {
+  .app-bottom-nav {
+    display: flex;
+  }
+  body.has-app-nav {
+    padding-bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+  /* Toast không bị thanh điều hướng che */
+  #uiToastHost {
+    bottom: calc(84px + env(safe-area-inset-bottom)) !important;
   }
 }

@@ -8,7 +8,6 @@
   <link rel="stylesheet" href="theme.css">
   <script src="theme-init.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <style>
     .topbar {
       display: flex;
@@ -33,6 +32,7 @@
     html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
   </style>
   <script src="ui.js"></script>
+  <script src="app-shell.js"></script>
 </head>
 <body style="padding: 16px">
   <div class="topbar">
@@ -55,9 +55,9 @@
       <div id="cosoLine" class="coso-line">Cơ sở: …</div>
       <div id="calendar">
         <div id="calendar-header">
-          <button id="prevMonth" title="Tháng trước"><i class="fa-solid fa-chevron-left"></i></button>
+          <button id="prevMonth" aria-label="Tháng trước" title="Tháng trước"><i class="fa-solid fa-chevron-left"></i></button>
           <span id="monthYear"></span>
-          <button id="nextMonth" title="Tháng sau"><i class="fa-solid fa-chevron-right"></i></button>
+          <button id="nextMonth" aria-label="Tháng sau" title="Tháng sau"><i class="fa-solid fa-chevron-right"></i></button>
         </div>
         <table class="calendar-table">
           <thead>
@@ -89,7 +89,7 @@
       <h3 id="detailTitle"><i class="fa-solid fa-list-check" style="color:#2563eb;margin-right:8px;"></i>Chi tiết vi phạm</h3>
       <div id="selectedDaysLabel">Các ngày đã chọn: —</div>
       <p id="totalCount"></p>
-        <div class="table-scroll">
+        <div class="table-scroll violation-scroll">
       <table id="violationTable" class="violation-table">
         <thead>
           <tr>
@@ -125,7 +125,7 @@
       <h3 style="margin-top:32px;">
         <i class="fa-solid fa-layer-group" style="color:#d97706;margin-right:8px;"></i>Bảng gộp vi phạm
       </h3>
-      <div class="table-scroll">
+      <div class="table-scroll violation-scroll">
       <table id="mergeTable" class="violation-table">
         <thead>
           <tr>

@@ -208,6 +208,7 @@
       getStudentTree,
       makeSearchTokens,
       searchStudents,
+      invalidateSearchIndex,
       loadAllStudents,
       rebuildStudentTree,
       addStudentToTree,
@@ -281,6 +282,7 @@
     function normText(s) {
       return String(s || "")
         .toLowerCase()
+        .replace(/[đĐ]/g, "d")
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .replace(/\s+/g, " ")
@@ -481,6 +483,7 @@
         row.searchTokens = makeSearchTokens(row);
 
         await setDoc(doc(db, "students", maSV), row);
+        invalidateSearchIndex();
         const idx = currentStudents.findIndex((s) => s.maSV === maSV);
 
         if (idx >= 0) currentStudents[idx] = row;
