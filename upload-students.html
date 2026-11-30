@@ -22,18 +22,21 @@
     .ok { color: #059669; }
     .err { color: #dc2626; }
   </style>
+  <script src="ui.js"></script>
 </head>
 <body>
   <h1>Upload danh sách sinh viên lên Firebase</h1>
-  <p>Chỉ cần chạy <b>1 lần</b>. File <code>students.json</code> phải cùng thư mục.</p>
+  <p>Chỉ admin được chạy. Chọn file <code>students.json</code> từ máy (không cần đưa file lên host).</p>
   <p>Firestore giới hạn 500 ghi / lần → trang sẽ chia lô tự động.</p>
 
+  <input type="file" id="jsonFile" accept=".json,application/json">
   <button id="btn">Bắt đầu upload</button>
   <div id="log">Chưa chạy...</div>
 
   <script type="module">
     import { db } from "./firebase.js";
     import { requireApproved } from "./app-auth.js";
+    import { makeSearchTokens } from "./student-data.js";
     import {
       doc,
       writeBatch
@@ -67,13 +70,15 @@
             if (!Array.isArray(arr)) continue;
             for (const sv of arr) {
               if (!sv || !sv.maSV) continue;
-              list.push({
+              const row = {
                 maSV: String(sv.maSV).trim(),
                 tenSV: String(sv.tenSV || "").trim(),
                 khoa,
                 khoaHoc,
                 lop
-              });
+              };
+              row.searchTokens = makeSearchTokens(row);
+              list.push(row);
             }
           }
         }
@@ -85,10 +90,11 @@
       btn.disabled = true;
       logEl.innerHTML = "";
       try {
-        log("Đang đọc students.json...");
-        const res = await fetch("students.json");
-        if (!res.ok) throw new Error("Không đọc được students.json (cùng thư mục + Live Server)");
-        const tree = await res.json();
+        const fileInput = document.getElementById("jsonFile");
+        const file = fileInput && fileInput.files && fileInput.files[0];
+        if (!file) throw new Error("Hãy chọn file students.json từ máy trước.");
+        log("Đang đọc " + file.name + "...");
+        const tree = JSON.parse(await file.text());
         const list = flatten(tree);
         log("Tổng số SV: " + list.length);
 

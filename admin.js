@@ -26,6 +26,11 @@ const profile = await requireApproved({
 let allUsers = [];
 let loading = false;
 
+function ask(message, options) {
+  if (typeof window.uiConfirm === "function") return window.uiConfirm(message, options);
+  return Promise.resolve(window.confirm(message));
+}
+
 /* Admin tối cao: vai trò luôn là Admin, chỉ tự đổi được cơ sở */
 function isHardAdmin(u) {
   return isHardAdminProfile(u);
@@ -102,7 +107,13 @@ function init() {
         showToast("Không thể tự từ chối tài khoản của mình.", true);
         return;
       }
-      if (!confirm("Từ chối / thu hồi quyền truy cập của " + (user.displayName || user.email || uid) + "?")) {
+      if (user.role === "admin" && !isHardAdminSelf()) {
+        showToast("Chỉ admin tối cao mới được thu hồi admin khác.", true);
+        return;
+      }
+      if (!(await ask("Từ chối / thu hồi quyền truy cập của " + (user.displayName || user.email || uid) + "?", {
+        title: "Từ chối người dùng", okText: "Từ chối", danger: true
+      }))) {
         return;
       }
       await saveUser(
@@ -118,10 +129,11 @@ function init() {
         return;
       }
       if (
-        !confirm(
+        !(await ask(
           "Xoá hồ sơ của " + (user.displayName || user.email || uid) + " khỏi Firestore?\n\n" +
-            "Tài khoản Google vẫn tồn tại; nếu người này đăng nhập lại sẽ được tạo hồ sơ mới ở trạng thái chờ duyệt."
-        )
+            "Tài khoản Google vẫn tồn tại; nếu người này đăng nhập lại sẽ được tạo hồ sơ mới ở trạng thái chờ duyệt.",
+          { title: "Xóa hồ sơ", okText: "Xóa", danger: true }
+        ))
       ) {
         return;
       }
@@ -297,24 +309,19 @@ function cardHtml(u) {
         disabledAttrs +
         '><i class="fa-solid fa-check"></i> Duyệt</button>';
 
+  // Ẩn hẳn Thu hồi/Xoá với chính mình, admin tối cao và admin cùng cấp.
+  // Chỉ hiện với người ở dưới cấp (manager/user), hoặc khi admin tối cao quản lí.
+  const hidePeerActions = hard || peerAdminLocked;
+
   const rejectBtn =
-    st === "approved" && !isSelf
-      ? '<button type="button" class="reject-btn" data-action="reject"' +
-        disabledAttrs +
-        '><i class="fa-solid fa-lock"></i> Thu hồi</button>'
+    st === "approved" && !isSelf && !hidePeerActions
+      ? '<button type="button" class="reject-btn" data-action="reject"><i class="fa-solid fa-lock"></i> Thu hồi</button>'
       : "";
 
-  // Không render nút Xoá cho chính mình hoặc admin tối cao.
-  // Admin thường bị vô hiệu hoá khi nhìn vào admin khác.
-  const deleteDisabled = peerAdminLocked
-    ? ' disabled title="Chỉ admin tối cao mới được xoá admin khác"'
-    : "";
-
-  const deleteBtn = isSelf || locked
-    ? ""
-    : '<button type="button" class="delete-btn" data-action="delete"' +
-      deleteDisabled +
-      '><i class="fa-solid fa-trash-can"></i> Xoá</button>';
+  const deleteBtn =
+    isSelf || hidePeerActions
+      ? ""
+      : '<button type="button" class="delete-btn" data-action="delete"><i class="fa-solid fa-trash-can"></i> Xoá</button>';
 
   return (
     '<div class="user-card ' + st + '" data-uid="' + escapeAttr(u.id) + '">' +
@@ -378,6 +385,16 @@ async function saveUser(uid, patch, successText) {
     patch.role !== "admin"
   ) {
     showToast("Chỉ admin tối cao mới được đổi vai trò của admin khác.", true);
+    render();
+    return;
+  }
+
+  if (
+    user.role === "admin" &&
+    !isHardAdminSelf() &&
+    ("approved" in patch || "rejected" in patch)
+  ) {
+    showToast("Chỉ admin tối cao mới được thu hồi admin khác.", true);
     render();
     return;
   }

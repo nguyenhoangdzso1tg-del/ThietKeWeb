@@ -1,4 +1,4 @@
-import { db } from "./firebase.js";
+import { db, auth } from "./firebase.js";
 import {
   collection,
   doc,
@@ -56,7 +56,9 @@ export async function sendViolations(violationList) {
         day: selectedDate.getDate(),
         week: getWeekNumber(selectedDate),
         dateKey: v["Ngày"],
+        // Tên hiển thị để đọc cho dễ; email là trường duy nhất rules tin cậy.
         nguoiNhap: localStorage.getItem("nguoiNhap"),
+        nguoiNhapEmail: auth.currentUser?.email || "",
         coso: localStorage.getItem("coso") || ""
       });
     }

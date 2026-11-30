@@ -28,6 +28,15 @@ const canDelete = canManage(profile);
 
 applyProfileUI(profile);
 
+function notify(message, type) {
+  if (typeof window.uiToast === "function") window.uiToast(message, type);
+  else console.log("[thông báo]", message);
+}
+async function ask(message, options) {
+  if (typeof window.uiConfirm === "function") return window.uiConfirm(message, options);
+  return Promise.resolve(window.confirm(message));
+}
+
 const cosoTitle = document.getElementById("cosoTitle");
 if (cosoTitle) cosoTitle.textContent = "Cơ sở " + COSO;
 
@@ -98,7 +107,7 @@ onSnapshot(q, (snapshot) => {
   renderTable(getCurrentDisplayData());
 }, (err) => {
   console.error("Lỗi tải danh sách:", err);
-  alert(
+  notify(
     "Lỗi tải danh sách.\nNếu Firebase yêu cầu tạo index, mở link trong Console (F12) và chạy lại.\n" +
     (err.message || err)
   );
@@ -107,11 +116,13 @@ onSnapshot(q, (snapshot) => {
 /* ===== SINGLE DELETE (giữ nguyên) ===== */
 function attachDeleteEvents() {
   document.querySelectorAll(".btn-delete").forEach(btn => {
-    btn.onclick = () => {
+    btn.onclick = async () => {
       if (!canDelete) return;
       const id = btn.dataset.id;
 
-      if (!confirm("Bạn có chắc muốn xóa vi phạm này?")) return;
+      if (!(await ask("Bạn có chắc muốn xóa vi phạm này?", {
+        title: "Xóa vi phạm", okText: "Xóa", danger: true
+      }))) return;
 
       // Tìm item trong allData HOẶC filteredCache (khi đang lọc)
       let item = allData.find(v => v.id === id);
@@ -224,33 +235,47 @@ function renderTable(data) {
     }
 
     const isChecked = selectedIds.has(v.id);
-    const selectCell = isSelectMode
-      ? `<td class="col-select show">
-           <input type="checkbox" class="select-checkbox row-checkbox" data-id="${v.id}" ${isChecked ? "checked" : ""}>
-         </td>`
-      : `<td class="col-select"></td>`;
-
     const tr = document.createElement("tr");
     if (isChecked) tr.classList.add("selected-row");
 
-        const deleteCell = canDelete
-      ? `<td><button class="btn-delete" data-id="${v.id}">X</button></td>`
-      : `<td style="color:#94a3b8;">—</td>`;
+    // Cột checkbox — dùng DOM property, không ghép id vào chuỗi HTML.
+    const selectCell = document.createElement("td");
+    selectCell.className = isSelectMode ? "col-select show" : "col-select";
+    if (isSelectMode) {
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "select-checkbox row-checkbox";
+      cb.dataset.id = v.id;
+      cb.checked = isChecked;
+      selectCell.appendChild(cb);
+    }
+    tr.appendChild(selectCell);
 
-    tr.innerHTML = `
-      ${selectCell}
-      <td>${v.maSV}</td>
-      <td>${v.hoTen}</td>
-      <td>${v.lop}</td>
-      <td>${v.khoaHoc}</td>
-      <td>${v.khoa}</td>
-      <td>${v.ngay}</td>
-      <td>${v.buoi}</td>
-      <td>${v.vipham}</td>
-      <td>${time}</td>
-      <td>${v.nguoiNhap || "—"}</td>
-      ${deleteCell}
-    `;
+    // Mọi giá trị từ Firestore đều đưa qua textContent → chặn stored XSS.
+    [
+      v.maSV, v.hoTen, v.lop, v.khoaHoc, v.khoa,
+      v.ngay, v.buoi, v.vipham, time, v.nguoiNhap || "—"
+    ].forEach((value) => {
+      const td = document.createElement("td");
+      td.textContent = value == null ? "" : String(value);
+      tr.appendChild(td);
+    });
+
+    const deleteCell = document.createElement("td");
+    if (canDelete) {
+      const btn = document.createElement("button");
+      btn.className = "btn-delete";
+      btn.type = "button";
+      btn.textContent = "X";
+      btn.dataset.id = v.id;
+      btn.setAttribute("aria-label", "Xóa vi phạm của " + (v.hoTen || "sinh viên"));
+      deleteCell.appendChild(btn);
+    } else {
+      deleteCell.style.color = "#94a3b8";
+      deleteCell.textContent = "—";
+    }
+    tr.appendChild(deleteCell);
+
     tbody.appendChild(tr);
   });
 
@@ -273,7 +298,7 @@ function renderTable(data) {
 document.getElementById("btnFilter").onclick = async () => {
   const date = document.getElementById("filterDate").value;
   if (!date) {
-    alert("Chọn ngày cần lọc!");
+    notify("Chọn ngày cần lọc!");
     return;
   }
 
@@ -306,7 +331,7 @@ document.getElementById("btnFilter").onclick = async () => {
     updateExportButton();
   } catch (e) {
     console.error(e);
-    alert(
+    notify(
       "Lỗi lọc ngày. Nếu Firebase yêu cầu tạo index, mở link trong Console (F12).\n" +
       (e.message || e)
     );
@@ -504,12 +529,14 @@ document.getElementById("selectAll").onchange = (e) => {
 document.getElementById("btnConfirmDelete").onclick = async () => {
   if (!canDelete) return;
   if (selectedIds.size === 0) {
-    alert("Chưa chọn vi phạm nào!");
+    notify("Chưa chọn vi phạm nào!");
     return;
   }
 
   const count = selectedIds.size;
-  if (!confirm(`Bạn có chắc muốn xóa ${count} vi phạm đã chọn?`)) return;
+  if (!(await ask(`Bạn có chắc muốn xóa ${count} vi phạm đã chọn?`, {
+    title: "Xóa nhiều", okText: "Xóa", danger: true
+  }))) return;
 
   const idsToDelete = [...selectedIds];
   const delSet = new Set(idsToDelete);
@@ -533,7 +560,7 @@ document.getElementById("btnConfirmDelete").onclick = async () => {
     );
   } catch (err) {
     console.error("Lỗi xóa nhiều:", err);
-    alert("Có lỗi khi xóa một số bản ghi. Vui lòng tải lại trang.");
+    notify("Có lỗi khi xóa một số bản ghi. Vui lòng tải lại trang.");
   } finally {
     // Bản ghi xóa lỗi (nếu có) sẽ tự hiện lại ở lần cập nhật snapshot kế tiếp
     idsToDelete.forEach(id => pendingDeletedIds.delete(id));
@@ -544,12 +571,12 @@ document.getElementById("btnConfirmDelete").onclick = async () => {
 /* ===== XÓA TOÀN BỘ 1 THÁNG (chỉ Admin) ===== */
 document.getElementById("btnDeleteMonth").onclick = async () => {
   if (!canDelete) {
-    alert("Bạn không có quyền xóa dữ liệu.");
+    notify("Bạn không có quyền xóa dữ liệu.");
     return;
   }
   const m = document.getElementById("filterMonth").value;
   if (!m) {
-    alert("Chọn tháng cần xóa (ô bên cạnh), VD 2026-10!");
+    notify("Chọn tháng cần xóa (ô bên cạnh), VD 2026-10!");
     return;
   }
 
@@ -571,13 +598,14 @@ document.getElementById("btnDeleteMonth").onclick = async () => {
     const ids = snap.docs.map(d => d.id);
 
     if (ids.length === 0) {
-      alert("Tháng " + m + " chưa có vi phạm nào để xóa.");
+      notify("Tháng " + m + " chưa có vi phạm nào để xóa.");
       return;
     }
 
-    if (!confirm(
-      "Xóa TOÀN BỘ " + ids.length + " vi phạm tháng " + m + "?\n\nKhông hoàn tác được!"
-    )) return;
+    if (!(await ask(
+      "Xóa TOÀN BỘ " + ids.length + " vi phạm tháng " + m + "?\n\nKhông hoàn tác được!",
+      { title: "Xóa cả tháng", okText: "Xóa tất cả", danger: true }
+    ))) return;
 
     const btn = document.getElementById("btnDeleteMonth");
     btn.disabled = true;
@@ -591,7 +619,7 @@ document.getElementById("btnDeleteMonth").onclick = async () => {
         await batch.commit();
         done += chunk.length;
       }
-      alert("Đã xóa " + done + " vi phạm tháng " + m + ".");
+      notify("Đã xóa " + done + " vi phạm tháng " + m + ".");
       document.getElementById("filterMonth").value = "";
 
       // Làm mới lại phần đang hiển thị
@@ -607,7 +635,7 @@ document.getElementById("btnDeleteMonth").onclick = async () => {
     }
   } catch (e) {
     console.error(e);
-    alert(
+    notify(
       "Lỗi xóa tháng.\nNếu Firebase yêu cầu tạo index, mở link trong Console (F12).\n" +
       (e.message || e)
     );
@@ -675,7 +703,7 @@ function coerceNumericCells(ws) {
 
 function exportExcel(list, emptyMsg, fileNameSuffix) {
   if (!list.length) {
-    alert(emptyMsg || "Không có dữ liệu để xuất!");
+    notify(emptyMsg || "Không có dữ liệu để xuất!");
     return;
   }
 
@@ -695,7 +723,7 @@ function exportExcel(list, emptyMsg, fileNameSuffix) {
 /* Xuất tất cả các bản ghi đã lọc */
 document.getElementById("btnExport").onclick = () => {
   if (!isFiltering || !filteredCache) {
-    alert("Hãy lọc theo 1 ngày trước khi xuất Excel!");
+    notify("Hãy lọc theo 1 ngày trước khi xuất Excel!");
     return;
   }
   exportExcel(filteredCache, "Ngày này không có dữ liệu để xuất!", "");
@@ -704,7 +732,7 @@ document.getElementById("btnExport").onclick = () => {
 /* Xuất chỉ các bản ghi BUỔI SÁNG đã lọc */
 document.getElementById("btnExportSang").onclick = () => {
   if (!isFiltering || !filteredCache) {
-    alert("Hãy lọc theo 1 ngày trước khi xuất Excel!");
+    notify("Hãy lọc theo 1 ngày trước khi xuất Excel!");
     return;
   }
   const sangOnly = filteredCache.filter(v => normBuoi(v.buoi) === "SANG");
@@ -714,7 +742,7 @@ document.getElementById("btnExportSang").onclick = () => {
 /* Xuất chỉ các bản ghi BUỔI CHIỀU đã lọc */
 document.getElementById("btnExportChieu").onclick = () => {
   if (!isFiltering || !filteredCache) {
-    alert("Hãy lọc theo 1 ngày trước khi xuất Excel!");
+    notify("Hãy lọc theo 1 ngày trước khi xuất Excel!");
     return;
   }
   const chieuOnly = filteredCache.filter(v => normBuoi(v.buoi) === "CHIEU");

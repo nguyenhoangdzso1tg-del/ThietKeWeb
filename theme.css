@@ -281,80 +281,69 @@ html[data-theme="dark"] * {
   --lg-shadow-hover: 0 14px 30px rgba(15, 23, 42, .20), 0 4px 10px rgba(15, 23, 42, .10);
 }
 
-/* Khung kính chung: nền trong suốt + viền sáng + bóng mờ */
+/* Khung kính chung — hiệu ứng .btn-glass áp dụng cho mọi nút kính cũ */
+.btn-glass,
 #sidebar .btn-base,
 #doorBtn,
 #svBtn,
 #cupBtn,
 #menuBtn {
-  --lg-alpha: .38;
-  --lg-alpha-2: .22;
-  --lg-alpha-3: .12;
-  background:
-    linear-gradient(135deg,
-      rgba(255, 255, 255, .30) 0%,
-      rgba(255, 255, 255, .08) 20%,
-      rgba(255, 255, 255, .02) 42%,
-      rgba(255, 255, 255, .05) 64%,
-      rgba(255, 255, 255, .18) 100%),
-    radial-gradient(135% 170% at 18% 0%,
-      rgba(var(--lg-rgb), var(--lg-alpha)) 0%,
-      rgba(var(--lg-rgb), var(--lg-alpha-2)) 54%,
-      rgba(var(--lg-rgb), var(--lg-alpha-3)) 100%) !important;
-  background-size: 200% 200%, 150% 150% !important;
-  background-position: 0% 0%, 0% 0% !important;
-  border: 1px solid var(--lg-border) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(175%) !important;
-  backdrop-filter: blur(16px) saturate(175%) !important;
+  background: rgba(255, 255, 255, .16) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(170%) !important;
+  backdrop-filter: blur(14px) saturate(170%) !important;
+  border: 1px solid rgba(255, 255, 255, .38) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .42),
-    inset 0 -1px 0 rgba(255, 255, 255, .08),
-    inset 0 0 20px rgba(255, 255, 255, .04),
-    var(--lg-shadow) !important;
+    inset 0 1px 0 rgba(255, 255, 255, .5),
+    0 6px 16px rgba(0, 0, 0, .18) !important;
+  border-radius: 16px !important;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .3);
   transition:
     transform .18s ease,
     box-shadow .28s ease,
     border-color .28s ease,
     filter .28s ease,
-    background-position .6s ease,
     opacity .2s ease !important;
 }
 
-/* Hover: dải sáng trượt nhẹ + viền/bóng sáng hơn */
+/* Các nút tròn vẫn giữ dạng tròn, chỉ đổi chất kính */
+#doorBtn,
+#svBtn,
+#cupBtn,
+#menuBtn {
+  border-radius: 9999px !important;
+}
+
+/* Hover / nhấn: sáng nhẹ nhưng vẫn giữ bộ kính */
+.btn-glass:hover:not(:disabled),
 #sidebar .btn-base:hover:not(:disabled),
 #doorBtn:hover,
 #svBtn:hover,
 #cupBtn:hover,
 #menuBtn:hover {
-  background-position: 100% 100%, 32% 0% !important;
-  border-color: var(--lg-border-hover) !important;
+  border-color: rgba(255, 255, 255, .65) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .82),
-    inset 0 -1px 0 rgba(255, 255, 255, .22),
-    inset 0 0 26px rgba(255, 255, 255, .12),
-    var(--lg-shadow-hover) !important;
-  filter: saturate(1.16) brightness(1.05) !important;
+    inset 0 1px 0 rgba(255, 255, 255, .62),
+    0 8px 20px rgba(0, 0, 0, .24) !important;
+  filter: brightness(1.06) saturate(1.08) !important;
 }
 
-/* Nhấn: lún nhẹ, ánh sáng tụ lại */
+.btn-glass:active:not(:disabled),
 #sidebar .btn-base:active:not(:disabled),
 #doorBtn:active,
 #svBtn:active,
 #cupBtn:active,
 #menuBtn:active {
-  background-position: 50% 50%, 18% 0% !important;
   box-shadow:
     inset 0 2px 6px rgba(15, 23, 42, .18),
-    inset 0 1px 0 rgba(255, 255, 255, .35),
-    0 4px 12px rgba(15, 23, 42, .12) !important;
-  filter: saturate(1.05) brightness(.98) !important;
+    0 4px 12px rgba(0, 0, 0, .22) !important;
+  filter: brightness(.97) !important;
 }
 
 /* Nút bị khóa: mờ nhưng vẫn giữ chất kính */
 #sidebar .btn-base:disabled {
   opacity: .55 !important;
   filter: grayscale(.2) brightness(.98) !important;
-  box-shadow: var(--lg-shadow) !important;
 }
 
 /* Tất cả nút sidebar dùng cùng một sắc kính trung tính trong suốt */

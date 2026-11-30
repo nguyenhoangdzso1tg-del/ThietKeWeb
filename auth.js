@@ -11,7 +11,8 @@ import {
   loadProfile,
   applyTheme,
   getTheme,
-  DEFAULT_AVATAR
+  DEFAULT_AVATAR,
+  logout
 } from "./app-auth.js";
 
 const googleBtn = document.getElementById("googleBtn");
@@ -222,13 +223,7 @@ refreshBtn.addEventListener("click", async () => {
 
 /* ---------- Đăng xuất ---------- */
 logoutBtn.addEventListener("click", async () => {
-  try {
-    await signOut(auth);
-  } catch (e) {
-    console.error(e);
-  }
-  localStorage.removeItem("vp_profile");
-  showLogin();
+  await logout();
 });
 
 /* ---------- Theo dõi trạng thái đăng nhập ---------- */

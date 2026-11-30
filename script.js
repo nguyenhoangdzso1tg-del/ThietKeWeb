@@ -19,6 +19,11 @@ if (!profile) {
 }
 applyProfileUI(profile);
 
+function notify(message, type) {
+  if (typeof window.uiToast === "function") window.uiToast(message, type);
+  else console.log("[thông báo]", message);
+}
+
 /* ===== CƠ SỞ (Chu Văn An / Mạc Cửu) ===== */
 const COSO_CVA = "Chu Văn An";
 const COSO_MC = "Mạc Cửu";
@@ -367,7 +372,7 @@ async function loadMultiDays({ force = false } = {}) {
     renderTable(grouped);
   } catch (e) {
     console.error(e);
-    alert(
+    notify(
       "Lỗi tải dữ liệu.\nNếu Firebase yêu cầu tạo index, mở link trong Console (F12) (nhớ chọn đúng cơ sở tương ứng).\n" +
       (e.message || e)
     );
@@ -452,7 +457,7 @@ function selectAllMonth() {
   });
 
   if (added === 0 && selectedDates.length > 0) {
-    alert("Cả tháng này đã được chọn rồi!");
+    notify("Cả tháng này đã được chọn rồi!");
   }
 
   updateSelectedDaysLabel();
@@ -506,7 +511,7 @@ document.getElementById("exportExcelBtn").addEventListener("click", () => {
     const table = document.getElementById("violationTable");
 
     if (!table || table.rows.length <= 1) {
-        alert("Không có dữ liệu để xuất!");
+        notify("Không có dữ liệu để xuất!");
         return;
     }
 
@@ -590,7 +595,7 @@ function renderMergeTable(list) {
 document.getElementById("mergeBtn").addEventListener("click", async () => {
 
   if (selectedDates.length === 0) {
-    alert("Hãy chọn ngày trước!");
+    notify("Hãy chọn ngày trước!");
     return;
   }
 
@@ -601,7 +606,7 @@ document.getElementById("mergeBtn").addEventListener("click", async () => {
     renderMergeTable(merged);
   } catch (e) {
     console.error(e);
-    alert(
+    notify(
       "Lỗi gộp dữ liệu.\nNếu Firebase yêu cầu tạo index, mở link trong Console (F12).\n" +
       (e.message || e)
     );
@@ -611,7 +616,7 @@ document.getElementById("exportExcelBtn2").addEventListener("click", () => {
     const table = document.getElementById("mergeTable");
 
     if (!table || table.rows.length <= 1) {
-        alert("Không có dữ liệu để xuất!");
+        notify("Không có dữ liệu để xuất!");
         return;
     }
 

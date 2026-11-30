@@ -2,7 +2,7 @@
  * Tối ưu dữ liệu sinh viên cho Firestore (gói miễn phí):
  * - Chỉ đọc 1 document nhỏ "meta/studentTree" để dựng cây Khoa → Khóa → Lớp.
  * - Danh sách sinh viên của 1 lớp chỉ được tải khi người dùng mở đúng lớp đó.
- * - Tìm kiếm dùng query prefix (mã SV / tên) + giới hạn 20 kết quả.
+ * - Tìm kiếm dùng searchTokens + array-contains (không dấu, tìm được tên riêng).
  * - "Tải toàn bộ" chỉ chạy khi người dùng chủ động bấm (có cảnh báo lượt đọc).
  * - Lần đầu chưa có meta/studentTree: tự dựng 1 lần rồi lưu lại (nếu có quyền).
  */
@@ -26,13 +26,14 @@ import {
 const META_COLLECTION = "meta";
 const META_ID = "studentTree";
 
-const META_CACHE_KEY = "vp_student_tree_v2";
-const CLASS_CACHE_PREFIX = "vp_student_class_v2_";
-const ALL_CACHE_KEY = "vp_student_all_v2";
+const META_CACHE_KEY = "vp_student_tree_v3";
+const CLASS_CACHE_PREFIX = "vp_student_class_v3_";
+const ALL_CACHE_KEY = "vp_student_all_v3";
+const META_VERSION = 2;                 // tăng khi cấu trúc cây đổi
 
-const META_TTL = 24 * 60 * 60 * 1000;   // 24 giờ
-const CLASS_TTL = 24 * 60 * 60 * 1000;  // 24 giờ
-const ALL_TTL = 24 * 60 * 60 * 1000;    // 24 giờ
+const META_TTL = 2 * 60 * 60 * 1000;    // 2 giờ (thay vì 24 giờ)
+const CLASS_TTL = 2 * 60 * 60 * 1000;   // 2 giờ
+const ALL_TTL = 2 * 60 * 60 * 1000;     // 2 giờ
 
 function readLocal(key) {
   try {
@@ -50,8 +51,10 @@ function writeLocal(key, value) {
   }
 }
 
-function isFresh(entry, ttl) {
-  return !!(entry && entry.at && Date.now() - entry.at < ttl);
+function isFresh(entry, ttl, minVersion) {
+  if (!(entry && entry.at && Date.now() - entry.at < ttl)) return false;
+  if (minVersion && Number(entry.v || entry.version || 1) < minVersion) return false;
+  return true;
 }
 
 let treeMemory = null;
@@ -107,34 +110,30 @@ async function buildTreeFromServer() {
   return tree;
 }
 
-async function saveTree(tree) {
+async function saveTree(tree, options = {}) {
   const clean = cleanTree(tree);
+  const payload = {
+    tree: clean,
+    updatedAt: serverTimestamp(),
+    version: META_VERSION
+  };
 
-  // Lưu lên Firebase trước
-  await setDoc(
-    doc(db, META_COLLECTION, META_ID),
-    {
-      tree: clean,
-      updatedAt: serverTimestamp(),
-      version: 1
-    },
-    { merge: true }
-  );
+  try {
+    // Chỉ admin có quyền ghi meta. Quản lí vẫn dùng được cache cục bộ.
+    await setDoc(doc(db, META_COLLECTION, META_ID), payload, { merge: true });
+  } catch (e) {
+    if (!options.optional) throw e;
+    console.warn("Không có quyền ghi meta/studentTree, dùng cache máy.", e);
+  }
 
-  // Chỉ cập nhật cache khi Firebase ghi thành công
   treeMemory = clean;
-
-  writeLocal(META_CACHE_KEY, {
-    at: Date.now(),
-    tree: clean
-  });
-
+  writeLocal(META_CACHE_KEY, { at: Date.now(), v: META_VERSION, tree: clean });
   return clean;
 }
 
 function cacheTree(tree) {
   treeMemory = tree;
-  writeLocal(META_CACHE_KEY, { at: Date.now(), tree });
+  writeLocal(META_CACHE_KEY, { at: Date.now(), v: META_VERSION, tree });
 }
 
 export async function getStudentTree({ force = false, buildIfMissing = true } = {}) {
@@ -142,7 +141,7 @@ export async function getStudentTree({ force = false, buildIfMissing = true } = 
 
   if (!force) {
     const cached = readLocal(META_CACHE_KEY);
-    if (isFresh(cached, META_TTL) && cached.tree) {
+    if (isFresh(cached, META_TTL, META_VERSION) && cached.tree) {
       treeMemory = cleanTree(cached.tree);
       return treeMemory;
     }
@@ -162,8 +161,9 @@ export async function getStudentTree({ force = false, buildIfMissing = true } = 
 
     const data = snap && snap.exists() ? (snap.data() || {}) : null;
     const tree = data ? cleanTree(data.tree || {}) : {};
+    const serverVersion = Number(data && data.version ? data.version : 1);
 
-    if (Object.keys(tree).length > 0) {
+    if (Object.keys(tree).length > 0 && serverVersion >= META_VERSION) {
       cacheTree(tree);
       return tree;
     }
@@ -277,44 +277,61 @@ function normalizeStudent(d) {
   };
 }
 
+function foldText(value) {
+  return String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/* Mảng từ khóa đã bỏ dấu + mọi prefix, để query array-contains tìm được tên riêng. */
+export function makeSearchTokens(student) {
+  const s = student || {};
+  const words = [s.tenSV, s.maSV, s.lop, s.khoaHoc, s.khoa]
+    .flatMap((v) => foldText(v).split(" ").filter(Boolean));
+
+  const tokens = new Set();
+  words.forEach((word) => {
+    for (let i = 1; i <= word.length; i++) tokens.add(word.slice(0, i));
+  });
+  return [...tokens].slice(0, 400); // tránh phình document
+}
+
 export async function searchStudents(keyword, max = 20) {
   const kw = String(keyword || "").trim();
-  if (!kw) return [];
+  const folded = foldText(kw);
+  const queryTokens = folded.split(" ").filter(Boolean);
+  if (queryTokens.length === 0) return [];
 
-  const memKey = kw.toLowerCase() + "|" + max;
+  const memKey = folded + "|" + max;
   const mem = searchMemory.get(memKey);
   if (mem && Date.now() - mem.at < 5 * 60 * 1000) return mem.list;
 
+  const firstToken = queryTokens[0];
   const jobs = [];
-  const looksLikeId = /[0-9]/.test(kw);
 
-  if (looksLikeId) {
-    // Mã SV thường viết hoa
-    const variants = [...new Set([kw, kw.toUpperCase()])];
-    variants.forEach((v) => {
+  // Từ đầu tiên ( đã bỏ dấu ) → array-contains: tìm được "Bảo", "Hoàng", "bao", "hoang".
+  jobs.push(
+    getDocs(
+      query(
+        collection(db, "students"),
+        where("searchTokens", "array-contains", firstToken),
+        limit(max * 4)
+      )
+    ).catch(() => null)
+  );
+
+  // Mã SV vẫn giữ thêm prefix để gõ "TH24..." ra đúng mã.
+  if (/[0-9]/.test(kw)) {
+    [...new Set([kw, kw.toUpperCase()])].forEach((v) => {
       jobs.push(
         getDocs(
           query(
             collection(db, "students"),
             orderBy("maSV"),
-            startAt(v),
-            endAt(v + "\uf8ff"),
-            limit(max)
-          )
-        ).catch(() => null)
-      );
-    });
-  } else {
-    // Tên: thử cả chữ thường và chữ hoa đầu câu
-    const variants = [
-      ...new Set([kw, kw.charAt(0).toUpperCase() + kw.slice(1)])
-    ];
-    variants.forEach((v) => {
-      jobs.push(
-        getDocs(
-          query(
-            collection(db, "students"),
-            orderBy("tenSV"),
             startAt(v),
             endAt(v + "\uf8ff"),
             limit(max)
@@ -335,7 +352,41 @@ export async function searchStudents(keyword, max = 20) {
     });
   });
 
-  const list = [...map.values()].slice(0, max);
+  // Các từ còn lại lọc locally (Firestore chỉ cho 1 array-contains / query).
+  let list = [...map.values()].filter((sv) => {
+    const hay = foldText(
+      [sv.tenSV, sv.maSV, sv.lop, sv.khoaHoc, sv.khoa].join(" ")
+    );
+    return queryTokens.every((t) => hay.includes(t));
+  });
+
+  // Fallback cho dữ liệu cũ chưa có searchTokens: prefix tên như trước.
+  if (list.length === 0 && !/[0-9]/.test(kw)) {
+    const variants = [...new Set([kw, kw.charAt(0).toUpperCase() + kw.slice(1)])];
+    const oldSnaps = await Promise.all(
+      variants.map((v) =>
+        getDocs(
+          query(
+            collection(db, "students"),
+            orderBy("tenSV"),
+            startAt(v),
+            endAt(v + "\uf8ff"),
+            limit(max)
+          )
+        ).catch(() => null)
+      )
+    );
+    oldSnaps.forEach((snap) => {
+      if (!snap) return;
+      snap.forEach((d) => {
+        const item = normalizeStudent(d);
+        if (!map.has(item.maSV)) map.set(item.maSV, item);
+      });
+    });
+    list = [...map.values()].slice(0, max);
+  }
+
+  list = list.slice(0, max);
   searchMemory.set(memKey, { at: Date.now(), list });
   return list;
 }
@@ -411,7 +462,7 @@ function treeAdd(tree, khoa, khoaHoc, lop, delta) {
 export async function addStudentToTree(khoa, khoaHoc, lop) {
   const tree = await getStudentTree();
   treeAdd(tree, khoa, khoaHoc, lop, 1);
-  await saveTree(tree);
+  await saveTree(tree, { optional: true });
   invalidateClassCaches();
   return tree;
 }
@@ -419,7 +470,7 @@ export async function addStudentToTree(khoa, khoaHoc, lop) {
 export async function removeStudentFromTree(khoa, khoaHoc, lop, count = 1) {
   const tree = await getStudentTree();
   treeAdd(tree, khoa, khoaHoc, lop, -Math.max(1, count));
-  await saveTree(tree);
+  await saveTree(tree, { optional: true });
   invalidateClassCaches();
   return tree;
 }
@@ -442,7 +493,7 @@ export async function removeClassFromTree(khoa, khoaHoc, lop) {
     }
   }
 
-  await saveTree(tree);
+  await saveTree(tree, { optional: true });
   invalidateClassCaches();
   return tree;
 }

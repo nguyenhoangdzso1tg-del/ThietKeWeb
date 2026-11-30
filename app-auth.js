@@ -181,6 +181,7 @@ export function applyProfileToStorage(profile, user) {
     localStorage.setItem("nguoiNhap", name);
     localStorage.setItem("coso", (profile && profile.coso) || "");
     localStorage.setItem("role", (profile && profile.role) || "user");
+    if (user && user.uid) localStorage.setItem("vp_uid", user.uid);
   } catch (e) {}
 }
 
@@ -345,6 +346,24 @@ export function applyProfileUI(profile) {
 
 /* ---------- Đăng xuất ---------- */
 export async function logout() {
+  // Không xóa vi phạm chưa gửi: lưu theo uid để đăng nhập lại vẫn còn.
+  try {
+    const uid = localStorage.getItem("vp_uid");
+    const raw = uid ? localStorage.getItem("violationList_" + uid) : null;
+    const pending = raw ? JSON.parse(raw).length : 0;
+    if (pending > 0 && typeof window.uiConfirm === "function") {
+      const ok = await window.uiConfirm(
+        "Bạn còn " + pending + " dòng vi phạm chưa gửi.\n" +
+        "Dữ liệu vẫn được lưu riêng cho tài khoản này và sẽ hiện lại khi đăng nhập lại.\n\n" +
+        "Vẫn đăng xuất?",
+        { title: "Có dữ liệu chưa gửi", okText: "Đăng xuất", danger: true }
+      );
+      if (!ok) return;
+    }
+  } catch (e) {
+    console.warn("Không đọc được dữ liệu chưa gửi khi đăng xuất:", e);
+  }
+
   try {
     await signOut(auth);
   } catch (e) {
@@ -356,8 +375,8 @@ export async function logout() {
     localStorage.removeItem("role");
     localStorage.removeItem("vp_admin");
     localStorage.removeItem("vp_profile");
-    localStorage.removeItem("violationList");
     localStorage.removeItem("diemDanhList");
+    // CỐ Ý GIỮ: violationList_<uid>, violationList (cũ), vp_uid
   } catch (e) {}
   window.location.replace("login.html");
 }

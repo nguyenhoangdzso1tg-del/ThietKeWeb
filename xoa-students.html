@@ -19,6 +19,7 @@
     .ok { color: #059669; }
     .err { color: #dc2626; }
   </style>
+  <script src="ui.js"></script>
 </head>
 <body>
   <h1>Xóa toàn bộ sinh viên</h1>
@@ -52,7 +53,12 @@
     }
 
     btn.onclick = async () => {
-      if (!confirm("XÓA HẾT sinh viên trên Firebase?\nKhông hoàn tác được.")) return;
+      const ok = typeof window.uiConfirm === "function"
+        ? await window.uiConfirm("XÓA HẾT sinh viên trên Firebase?\nKhông hoàn tác được.", {
+            title: "Xóa toàn bộ sinh viên", okText: "Xóa tất cả", danger: true
+          })
+        : window.confirm("XÓA HẾT sinh viên trên Firebase?\nKhông hoàn tác được.");
+      if (!ok) return;
       btn.disabled = true;
       logEl.innerHTML = "";
       try {

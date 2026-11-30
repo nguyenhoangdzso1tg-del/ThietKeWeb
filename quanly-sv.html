@@ -97,6 +97,7 @@
       border-top: 1px solid #e2e8f0;
     }
   </style>
+  <script src="ui.js"></script>
 </head>
 <body>
   <div class="wrap">
@@ -167,7 +168,7 @@
       <input id="search" placeholder="Gõ từ đầu mã SV hoặc tên..." style="margin-bottom:12px;">
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
         <button class="primary" id="btnLoadAll" style="margin:0;flex:1;min-width:200px;background:#475569;">Tải toàn bộ danh sách (tốn nhiều lượt đọc)</button>
-        <button class="primary" id="btnRebuildTree" style="margin:0;flex:1;min-width:200px;background:#7c3aed;">Cập nhật lại cây lớp / khóa</button>
+        <button class="primary" id="btnRebuildTree" data-admin-only style="margin:0;flex:1;min-width:200px;background:#7c3aed;">Cập nhật lại cây lớp / khóa</button>
       </div>
       <div style="max-height:280px;overflow:auto;">
         <table>
@@ -205,6 +206,7 @@
     } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
     import {
       getStudentTree,
+      makeSearchTokens,
       searchStudents,
       loadAllStudents,
       rebuildStudentTree,
@@ -219,6 +221,11 @@
       await new Promise(() => {});
     }
     applyProfileUI(profile);
+
+    function ask(message, options) {
+      if (typeof window.uiConfirm === "function") return window.uiConfirm(message, options);
+      return Promise.resolve(window.confirm(message));
+    }
 
     let currentStudents = [];   // kết quả đang hiển thị
     let allLoaded = false;      // true khi admin đã bấm "Tải toàn bộ"
@@ -325,7 +332,9 @@
           const id = btn.dataset.id;
           const found = currentStudents.find((s) => s.maSV === id);
 
-          if (!confirm("Xóa SV " + id + " khỏi danh sách?")) return;
+          if (!(await ask("Xóa SV " + id + " khỏi danh sách?", {
+            title: "Xóa sinh viên", okText: "Xóa", danger: true
+          }))) return;
 
           try {
             await deleteDoc(doc(db, "students", id));
@@ -401,10 +410,11 @@
     };
 
     document.getElementById("btnLoadAll").onclick = async () => {
-      if (!confirm(
+      if (!(await ask(
         "Tải toàn bộ danh sách sinh viên về máy?\n" +
-        "Việc này tốn nhiều lượt đọc Firestore (chỉ nên dùng khi cần).\n\nTiếp tục?"
-      )) return;
+        "Việc này tốn nhiều lượt đọc Firestore (chỉ nên dùng khi cần).\n\nTiếp tục?",
+        { title: "Tải toàn bộ", okText: "Tiếp tục" }
+      ))) return;
 
       const btn = document.getElementById("btnLoadAll");
       btn.disabled = true;
@@ -425,10 +435,11 @@
     };
 
     document.getElementById("btnRebuildTree").onclick = async () => {
-      if (!confirm(
+      if (!(await ask(
         "Quét lại toàn bộ students để cập nhật cây Khoa → Khóa → Lớp?\n" +
-        "Việc này tốn nhiều lượt đọc (chỉ chạy khi dữ liệu lớp bị lệch).\n\nTiếp tục?"
-      )) return;
+        "Việc này tốn nhiều lượt đọc (chỉ chạy khi dữ liệu lớp bị lệch).\n\nTiếp tục?",
+        { title: "Cập nhật cây lớp", okText: "Tiếp tục" }
+      ))) return;
 
       const btn = document.getElementById("btnRebuildTree");
       btn.disabled = true;
@@ -466,11 +477,10 @@
         const oldSnap = await getDoc(doc(db, "students", maSV));
         const old = oldSnap.exists() ? normalizeStudent(oldSnap.data(), maSV) : null;
 
-        await setDoc(doc(db, "students", maSV), {
-          maSV, tenSV, khoa, khoaHoc, lop
-        });
-
         const row = { maSV, tenSV, khoa, khoaHoc, lop };
+        row.searchTokens = makeSearchTokens(row);
+
+        await setDoc(doc(db, "students", maSV), row);
         const idx = currentStudents.findIndex((s) => s.maSV === maSV);
 
         if (idx >= 0) currentStudents[idx] = row;
@@ -562,7 +572,9 @@
           ? `lớp "${lop}" (khóa ${khoaHoc})`
           : `cả khóa "${khoaHoc}"`;
 
-        if (!confirm(`Xóa ${targets.length} SV thuộc ${scope}?\nKhông hoàn tác được.`)) {
+        if (!(await ask(`Xóa ${targets.length} SV thuộc ${scope}?\nKhông hoàn tác được.`, {
+          title: "Xóa theo lớp / khóa", okText: "Xóa", danger: true
+        }))) {
           return;
         }
 

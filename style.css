@@ -712,18 +712,18 @@ table.calendar-table td.active {
     border-radius: 12px !important;
   }
 
-  /* Mobile: nhẹ bokeh + bỏ animation filter để tiết kiệm pin/GPU */
+  /* Mobile: nhẹ bokeh nhưng vẫn giữ chuyển động */
   #sidebar::after {
     inset: -12% !important;
     filter: blur(20px) saturate(1.1) !important;
     opacity: 0.32 !important;
-    animation: none !important;
+    animation: sbFloat 18s ease-in-out infinite alternate !important;
   }
   #sidebar::before {
     background: linear-gradient(180deg,
-      rgba(9, 13, 31, 0.62) 0%,
-      rgba(9, 13, 31, 0.28) 58%,
-      rgba(228, 243, 255, 0.48) 100%) !important;
+      rgba(9, 13, 31, 0.42) 0%,
+      rgba(9, 13, 31, 0.12) 58%,
+      rgba(228, 243, 255, 0.24) 100%) !important;
   }
 
   #app > .flex-1 {
@@ -1070,25 +1070,15 @@ table.calendar-table td.active {
   overflow: hidden;
   isolation: isolate;
   background:
-    radial-gradient(110% 80% at 4% -8%, rgba(236, 72, 153, 0.42) 0%, rgba(236, 72, 153, 0) 60%),
-    radial-gradient(110% 80% at 104% 4%, rgba(34, 211, 238, 0.36) 0%, rgba(34, 211, 238, 0) 58%),
-    radial-gradient(120% 90% at 90% 106%, rgba(191, 219, 254, 0.75) 0%, rgba(191, 219, 254, 0) 64%),
-    linear-gradient(165deg, #1b1450 0%, #1e2a63 40%, #5b8ede 72%, #e4f3ff 100%);
+    radial-gradient(circle at 20% 15%, #6c7bff 0, transparent 45%),
+    radial-gradient(circle at 85% 40%, #27c1d8 0, transparent 42%),
+    radial-gradient(circle at 30% 90%, #8b5cf6 0, transparent 50%),
+    #14214d;
+  background-size: 160% 160%, 160% 160%, 160% 160%, auto;
+  animation: sbBgMove 20s ease-in-out infinite alternate;
 }
 
-/* Video nền thiên nhiên + lớp che mờ giữ chữ dễ đọc */
-#sidebar > #sidebarVideo {
-  position: absolute !important;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  border-radius: inherit;
-  z-index: 0 !important;
-  pointer-events: none;
-}
-
+/* Lớp che mờ nhẹ để chữ vẫn dễ đọc nhưng vẫn thấy rõ màu nền */
 #sidebar::before {
   content: "";
   position: absolute;
@@ -1096,9 +1086,9 @@ table.calendar-table td.active {
   z-index: 1;
   pointer-events: none;
   background: linear-gradient(180deg,
-    rgba(9, 13, 31, 0.55) 0%,
-    rgba(9, 13, 31, 0.22) 52%,
-    rgba(228, 243, 255, 0.42) 100%);
+    rgba(9, 13, 31, 0.35) 0%,
+    rgba(9, 13, 31, 0.12) 52%,
+    rgba(228, 243, 255, 0.20) 100%);
 }
 
 #sidebar::after {
@@ -1130,6 +1120,11 @@ table.calendar-table td.active {
   text-shadow: 0 2px 18px rgba(147, 197, 253, 0.5);
 }
 
+@keyframes sbBgMove {
+  from { background-position: 0% 0%, 100% 0%, 0% 100%, 0 0; }
+  to   { background-position: 100% 28%, 0% 72%, 100% 100%, 0 0; }
+}
+
 @keyframes sbFloat {
   from { transform: translate3d(0, 0, 0) scale(1); }
   to   { transform: translate3d(46px, -44px, 0) scale(1.18); }
@@ -1141,6 +1136,7 @@ table.calendar-table td.active {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  #sidebar,
   #sidebar::after {
     animation: none !important;
   }

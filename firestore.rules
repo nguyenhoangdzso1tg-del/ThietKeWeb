@@ -64,9 +64,10 @@ service cloud.firestore {
         && request.resource.data.role == 'user'
         && request.resource.data.approved == false
         && request.resource.data.rejected == false
-        && request.resource.data.coso == '';
+        && request.resource.data.coso == ''
+        && request.resource.data.email == request.auth.token.email;
 
-      // Admin cứng khóa cứng; admin thường không hạ/xoá admin khác.
+      // Admin tối cao bị khoá; admin thường không hạ/xoá admin khác.
       // Người dùng chỉ sửa tên/avatar/giao diện của chính mình.
       allow update: if isHardAdminDoc()
         ? (isHardAdminSelf()
@@ -76,7 +77,9 @@ service cloud.firestore {
         : ((isAdmin()
               && (resource.data.role != 'admin'
                   || isHardAdminSelf()
-                  || request.resource.data.role == 'admin'))
+                  || (request.resource.data.role == 'admin'
+                      && request.resource.data.approved == resource.data.approved
+                      && request.resource.data.rejected == resource.data.rejected)))
             || (isSelf()
                 && request.resource.data.role == resource.data.role
                 && request.resource.data.approved == resource.data.approved
@@ -97,7 +100,7 @@ service cloud.firestore {
     // Chỉ đọc 1 document nhỏ thay vì quét toàn bộ collection students.
     match /meta/{id} {
       allow read: if isApproved();
-      allow write: if isManager();
+      allow write: if isAdmin() && id == 'studentTree';
     }
 
     /* ---------- Danh sách sinh viên ---------- */
@@ -112,7 +115,10 @@ service cloud.firestore {
         && (isAdmin() || resource.data.coso == myCoso());
 
       allow create: if isApproved()
-        && (isAdmin() || request.resource.data.coso == myCoso());
+        && (isAdmin() || request.resource.data.coso == myCoso())
+        && request.resource.data.keys().hasAll(['nguoiNhap', 'nguoiNhapEmail', 'coso'])
+        && request.auth.token.email is string
+        && request.resource.data.nguoiNhapEmail == request.auth.token.email;
 
       allow update, delete: if isManager()
         && (isAdmin() || resource.data.coso == myCoso());

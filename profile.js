@@ -210,7 +210,10 @@ function init(profile) {
 
   /* ---------- Đăng xuất ---------- */
   logoutBtn.addEventListener("click", async () => {
-    if (!confirm("Đăng xuất khỏi tài khoản này?")) return;
+    const ok = typeof window.uiConfirm === "function"
+      ? await window.uiConfirm("Đăng xuất khỏi tài khoản này?", { title: "Đăng xuất", okText: "Đăng xuất" })
+      : window.confirm("Đăng xuất khỏi tài khoản này?");
+    if (!ok) return;
     await logout();
   });
 

@@ -5,93 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hệ thống quản lý vi phạm</title>
 
-  <!-- Tailwind -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tailwind (build tĩnh, chạy offline được) -->
+  <link rel="stylesheet" href="tailwind.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="theme.css">
   <script src="theme-init.js"></script>
-  <script>
- function renderViolationTable() {
-   const table = document.getElementById("violationTable");
-   table.innerHTML = "";
-   violationList.forEach((v, index) => {
-     const tr = document.createElement("tr");
-     tr.className = "border-t";
-
- tr.innerHTML = `
-   <td class="p-2 font-medium">${v["Mã SV"]}</td>
-   <td class="p-2">${v["Họ tên"]}</td>
-   <td class="p-2">${v["Lớp"]}</td>
-   <td class="p-2">${v["Khóa"]}</td>
-   <td class="p-2">${v["Khoa"]}</td>
-   <td class="p-2">${v["Ngày"]}</td>
-   <td class="p-2">${v["Buổi"]}</td>
-   <td class="p-2">${v["Vi phạm"]}</td>
-   <td class="p-2 text-center">
-     <button
-       class="bg-red-500 text-white px-2 py-1 rounded"
-       onclick="deleteViolation(${index})">
-       X
-     </button>
-   </td>
- `;
-
-     table.appendChild(tr);
-   });
- }
- function deleteViolation(index) {
-   console.log("Xóa index:", index); // ⭐ test
-
-   if (!confirm("Bạn có chắc muốn xóa không?")) return;
-
-   violationList.splice(index, 1);
-
-   saveData();
-   renderViolationTable();
- }
- </script>
- <script></script>
- <script>function renderSinhVienList(list) {
-   const content = document.getElementById("content");
-
-   // Xóa danh sách cũ (chỉ giữ ô tìm kiếm)
-   content.querySelectorAll("button").forEach(b => b.remove());
-
-   list.forEach(sv => {
-     const btn = document.createElement("button");
-     btn.className = "bg-white p-4 rounded shadow hover:bg-blue-100";
-     btn.innerText = sv;
-     btn.onclick = () => {
-       history.push(() => showSinhVien(selected.khoa, selected.khoaHoc, selected.lop));
-       selected.sv = sv;
-       showViPham();
-     };
-     content.appendChild(btn);
-   });
- }
- function searchSinhVien(khoa, khoaHoc, lop) {
-   const keyword = document.getElementById("searchSV").value;
-
-   const list = data[khoa][khoaHoc][lop].filter(sv =>
-     matchesSearch(sv, keyword, { khoa, khoaHoc, lop })
-   );
-
-   renderSinhVienList(list);
- }
-
-  </script>
-  <script> function updateStatus() {
-   document.getElementById("status").innerText =
-     `Khoa: ${selected.khoa || "—"} | ` +
-     `Khóa: ${selected.khoaHoc || "—"} | ` +
-     `Lớp: ${selected.lop || "—"}`;
- }
- </script>
-  <!-- SheetJS -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
   <!-- PWA: cài app lên điện thoại -->
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#1e40af">
+  <script src="ui.js"></script>
 </head>
 
 <body class="bg-gray-100 min-h-screen">
@@ -100,43 +22,32 @@
 
 <!-- SIDEBAR -->
 <div id="sidebar" class="w-full md:w-64 text-white p-4 flex flex-col shrink-0">
-  <!-- Nền video từ TikTok link (đã tắt tiếng, tối ưu mobile) -->
-  <video id="sidebarVideo" autoplay muted loop playsinline webkit-playsinline
-         poster="tiktok-poster.jpg" preload="metadata" aria-hidden="true">
-    <source src="tiktok-video.mp4" type="video/mp4">
-  </video>
-  <script>
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      document.getElementById('sidebarVideo').pause();
-    }
-  </script>
-
   <h1 class="title">QUẢN LÝ VI PHẠM</h1>
 
-  <button onclick="goBack()" class="btn-base btn-back">
+  <button onclick="goBack()" class="btn-base btn-glass btn-back">
     <i class="fa-solid fa-arrow-left"></i> Quay lại
   </button>
 
-  <button onclick="exportExcel()" class="btn-base btn-send">
-    <i class="fa-solid fa-paper-plane"></i> Gửi
+  <button id="sendBtn" data-send-btn onclick="guiViPham()" class="btn-base btn-glass btn-send">
+    <i class="fa-solid fa-paper-plane"></i> <span id="sendLabel">Gửi</span>
   </button>
 
   
 
-  <a href="danhsach.html" class="btn-base btn-yellow">
+  <a href="danhsach.html" class="btn-base btn-glass btn-yellow">
     <i class="fa-solid fa-list"></i> Danh sách vi phạm
   </a>
 
-  <a href="calendar.html" class="btn-base btn-calendar">
+  <a href="calendar.html" class="btn-base btn-glass btn-calendar">
     <i class="fa-solid fa-calendar-days"></i> Lịch vi phạm
   </a>
 
   <!-- Thành tích: trên mobile chỉ Admin xếp chung hàng; user/quản lí dùng nút cúp trong menu ☰ -->
-  <button id="rankBtnSidebar" onclick="openRanking()" class="btn-base btn-rank" data-admin-only>
+  <button id="rankBtnSidebar" onclick="openRanking()" class="btn-base btn-glass btn-rank" data-admin-only>
     <i class="fa-solid fa-trophy"></i> Thành tích
   </button>
 
-  <a href="admin.html" class="btn-base btn-admin" data-admin-only
+  <a href="admin.html" class="btn-base btn-glass btn-admin" data-admin-only
      style="display:none;">
     <i class="fa-solid fa-users-gear"></i> Quản trị người dùng
   </a>
@@ -171,7 +82,7 @@
   </div>
 
   <h1 class="text-2xl font-bold mb-4" id="title">Chọn khoa</h1>
-  <div id="content" class="grid grid-cols-3 gap-4"></div>
+  <div id="content" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
 
   <h2 class="text-xl font-bold mt-8 mb-2">Danh sách vi phạm</h2>
   <div class="table-scroll">
@@ -194,9 +105,6 @@
   </div>
 </div>
 </div>
-<style>
-.btn-custom{background:#16a34a!important}
-</style>
 <script type="module">
 import { requireApproved, applyProfileUI, DEFAULT_AVATAR } from "./app-auth.js";
 
@@ -214,7 +122,7 @@ if (profile) {
     const el = document.querySelector('#sidebar a[href="' + href + '"]');
     if (el) el.style.display = "inline-flex";
   });
-  const sendEl = document.querySelector('#sidebar button[onclick="exportExcel()"]');
+  const sendEl = document.querySelector('#sidebar button[data-send-btn]');
   if (sendEl) sendEl.style.display = "inline-flex";
   const backEl = document.querySelector('#sidebar button[onclick="goBack()"]');
   if (backEl) backEl.style.display = "inline-flex";
@@ -247,12 +155,92 @@ function getCoso() {
 
 // ================= STATE =================
 let currentLevel = "khoa";
-let history = [];
+let navStack = [];              // tránh trùng window.history
 let selected = {};
 let violationList = [];
-let isSending = false; 
+let isSending = false;
+
+function updateStatus() {
+  document.getElementById("status").innerText =
+    `Khoa: ${selected.khoa || "—"} | ` +
+    `Khóa: ${selected.khoaHoc || "—"} | ` +
+    `Lớp: ${selected.lop || "—"}`;
+}
+
+/* Dữ liệu chưa gửi lưu riêng theo uid → đăng xuất không mất */
+function violationKey() {
+  const uid = localStorage.getItem("vp_uid") || "guest";
+  return "violationList_" + uid;
+}
+function notify(message, type) {
+  if (typeof window.uiToast === "function") window.uiToast(message, type);
+  else console.log("[thông báo]", message);
+}
+async function ask(message, options) {
+  if (typeof window.uiConfirm === "function") {
+    return window.uiConfirm(message, options);
+  }
+  return Promise.resolve(window.confirm(message));
+}
  // ⭐ DANH SÁCH VI PHẠM
 // ================= FUNCTIONS =================
+
+function renderViolationTable() {
+  const table = document.getElementById("violationTable");
+  if (!table) return;
+  table.innerHTML = "";
+
+  violationList.forEach((v, index) => {
+    const tr = document.createElement("tr");
+    tr.className = "border-t";
+
+    [
+      v["Mã SV"], v["Họ tên"], v["Lớp"], v["Khóa"],
+      v["Khoa"], v["Ngày"], v["Buổi"], v["Vi phạm"]
+    ].forEach((value) => {
+      const td = document.createElement("td");
+      td.className = "p-2";
+      td.textContent = value == null ? "" : String(value);
+      tr.appendChild(td);
+    });
+
+    const tdAction = document.createElement("td");
+    tdAction.className = "p-2 text-center";
+    const btn = document.createElement("button");
+    btn.className = "bg-red-500 text-white px-2 py-1 rounded";
+    btn.type = "button";
+    btn.textContent = "X";
+    btn.setAttribute("aria-label", "Xóa dòng vi phạm của " + (v["Họ tên"] || "sinh viên"));
+    btn.onclick = () => deleteViolation(index);
+    tdAction.appendChild(btn);
+    tr.appendChild(tdAction);
+    table.appendChild(tr);
+  });
+
+  updateSendCount();
+}
+
+async function deleteViolation(index) {
+  const ok = await ask("Bạn có chắc muốn xóa dòng vi phạm này?", {
+    title: "Xóa vi phạm", okText: "Xóa", danger: true
+  });
+  if (!ok) return;
+
+  violationList.splice(index, 1);
+  saveData();
+  renderViolationTable();
+  notify("Đã xóa dòng vi phạm.", "success");
+}
+
+function updateSendCount() {
+  const label = document.getElementById("sendLabel");
+  const btn = document.getElementById("sendBtn");
+  if (!label) return;
+  label.textContent = violationList.length
+    ? "Gửi (" + violationList.length + ")"
+    : "Gửi";
+  if (btn) btn.setAttribute("aria-label", label.textContent);
+}
 
 function renderButtons(list, callback) {
   const content = document.getElementById("content");
@@ -275,7 +263,7 @@ function showKhoa() {
 
   document.getElementById("title").innerText = "Chọn khoa";
   renderButtons(Object.keys(data), khoa => {
-    history.push(showKhoa);
+    navStack.push(showKhoa);
     selected.khoa = khoa;
     updateStatus();
     showKhoaHoc(khoa);
@@ -327,7 +315,7 @@ function showKhoaHoc(khoa) {
   // console.log("Khóa raw:", raw, "→ sorted:", keys);
 
   renderButtons(keys, khoaHoc => {
-    history.push(() => showKhoaHoc(khoa));
+    navStack.push(() => showKhoaHoc(khoa));
     selected.khoaHoc = khoaHoc;
     updateStatus();
     showLop(khoa, khoaHoc);
@@ -343,7 +331,7 @@ function showLop(khoa, khoaHoc) {
 
   document.getElementById("title").innerText = "Chọn lớp";
   renderButtons(Object.keys(data[khoa][khoaHoc]), lop => {
-    history.push(() => showLop(khoa, khoaHoc));
+    navStack.push(() => showLop(khoa, khoaHoc));
     selected.lop = lop;
     updateStatus();
     showSinhVien(khoa, khoaHoc, lop);
@@ -359,34 +347,41 @@ async function showSinhVien(khoa, khoaHoc, lop) {
   document.getElementById("title").innerText = "Danh sách sinh viên";
 
   const content = document.getElementById("content");
-  content.innerHTML = `
-    <div class="col-span-3 mb-4 relative">
-      <input
-        type="text"
-        id="searchSV"
-        placeholder="🔍  Tìm sinh viên..."
-        class="w-full p-2 border rounded"
-        oninput="autoCompleteSV('${khoa}', '${khoaHoc}', '${lop}')"
-      >
-      <div id="suggestBox"
-        class="absolute bg-white border w-full rounded shadow z-10 hidden">
-      </div>
-    </div>
-    <div class="col-span-3 text-gray-500 p-4">Đang tải danh sách lớp…</div>
-  `;
+  content.innerHTML = "";
+
+  // Tạo input bằng DOM → không ghép tên khoa/lớp vào thuộc tính oninput.
+  const searchWrap = document.createElement("div");
+  searchWrap.className = "col-span-full mb-4 relative";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.id = "searchSV";
+  input.placeholder = "🔍  Tìm sinh viên...";
+  input.className = "w-full p-2 border rounded";
+  input.addEventListener("input", () => autoCompleteSV(khoa, khoaHoc, lop));
+  const suggest = document.createElement("div");
+  suggest.id = "suggestBox";
+  suggest.className = "absolute bg-white border w-full rounded shadow z-10 hidden";
+  searchWrap.append(input, suggest);
+  content.appendChild(searchWrap);
+
+  const loading = document.createElement("div");
+  loading.id = "classLoading";
+  loading.className = "col-span-full text-gray-600 p-4";
+  loading.textContent = "Đang tải danh sách lớp…";
+  content.appendChild(loading);
 
   try {
     // Chỉ tải danh sách của đúng lớp đang mở (tiết kiệm lượt đọc Firestore).
     const { getStudentsByClass } = await import("./student-data.js");
     const list = await getStudentsByClass(khoa, khoaHoc, lop);
     data[khoa][khoaHoc][lop] = list;
-    content.querySelectorAll(".text-gray-500").forEach(el => el.remove());
+    loading.remove();
     renderSinhVienList(list);
   } catch (e) {
     console.error(e);
-    content.querySelectorAll(".text-gray-500").forEach(el => el.remove());
+    loading.remove();
     const note = document.createElement("div");
-    note.className = "col-span-3 text-red-500 p-4 bg-white rounded shadow";
+    note.className = "col-span-full text-red-500 p-4 bg-white rounded shadow";
     note.textContent = "Không tải được danh sách lớp. " + (e.message || "");
     content.appendChild(note);
   }
@@ -399,13 +394,16 @@ function renderSinhVienList(list) {
     const btn = document.createElement("button");
     btn.className = "bg-white p-4 rounded shadow hover:bg-blue-100 text-left";
 
-    btn.innerHTML = `
-      <div class="font-semibold">${sv.tenSV}</div>
-      <div class="text-xs text-gray-500">${sv.maSV}</div>
-    `;
+    const name = document.createElement("div");
+    name.className = "font-semibold";
+    name.textContent = sv.tenSV;
+    const code = document.createElement("div");
+    code.className = "text-xs text-gray-500";
+    code.textContent = sv.maSV;
+    btn.append(name, code);
 
     btn.onclick = () => {
-      history.push(() => showSinhVien(selected.khoa, selected.khoaHoc, selected.lop));
+      navStack.push(() => showSinhVien(selected.khoa, selected.khoaHoc, selected.lop));
       selected.sv = sv;
       showViPham();
     };
@@ -414,76 +412,117 @@ function renderSinhVienList(list) {
   });
 }
 
+const VIOLATION_OPTIONS = [
+  "Đi trễ", "Hút thuốc", "Mang dép", "Sai đồng phục",
+  "Không thẻ sinh viên", "Vắng có phép", "Vắng không phép", "Vắng chào cờ"
+];
+
+function todayString() {
+  const d = new Date();
+  return d.getFullYear() + "-" +
+    String(d.getMonth() + 1).padStart(2, "0") + "-" +
+    String(d.getDate()).padStart(2, "0");
+}
+function defaultBuoi() {
+  const hour = new Date().getHours();
+  return hour >= 12 ? "Chiều" : "Sáng";
+}
+function buildChip(label, value, className, onChange) {
+  const chip = document.createElement("label");
+  chip.className = "vp-chip" + (className ? " " + className : "");
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.value = value;
+  if (className === "vipham") cb.className = "vipham";
+  if (value === "Khác") cb.id = "viphamKhac";
+  const text = document.createElement("span");
+  text.textContent = label;
+  cb.addEventListener("change", () => {
+    chip.classList.toggle("selected", cb.checked);
+    if (onChange) onChange();
+  });
+  chip.append(cb, text);
+  return chip;
+}
+
 function showViPham() {
   const content = document.getElementById("content");
   document.getElementById("title").innerText = "Ghi nhận vi phạm";
+  content.innerHTML = "";
 
-  content.innerHTML = `
-    <div class="bg-white p-6 rounded shadow col-span-3">
-      <p><b>Sinh viên:</b> ${selected.sv.tenSV} (${selected.sv.maSV})</p>
+  const card = document.createElement("div");
+  card.className = "bg-white p-6 rounded shadow col-span-full";
 
-      <div class="mt-4">
-        <label>
-          <input type="checkbox" class="vipham" value="Đi trễ"> Đi trễ
-        </label><br>
+  const svLine = document.createElement("p");
+  const strong = document.createElement("b");
+  strong.textContent = "Sinh viên:";
+  svLine.append(strong, " " + (selected.sv.tenSV || "") + " (" + (selected.sv.maSV || "") + ")");
+  card.appendChild(svLine);
 
-        <label>
-          <input type="checkbox" class="vipham" value="Hút thuốc"> Hút thuốc
-        </label><br>
+  const chips = document.createElement("div");
+  chips.className = "mt-4 flex flex-wrap gap-2";
+  VIOLATION_OPTIONS.forEach((label) => chips.appendChild(buildChip(label, label, "vipham")));
+  chips.appendChild(buildChip("Khác", "Khác", "", toggleOtherViolation));
+  card.appendChild(chips);
 
-        <label>
-          <input type="checkbox" class="vipham" value="Mang dép"> Mang dép
-        </label><br>
+  const otherInput = document.createElement("input");
+  otherInput.type = "text";
+  otherInput.id = "otherViolation";
+  otherInput.placeholder = "Nhập lỗi vi phạm khác...";
+  otherInput.className = "border p-2 mt-2 w-full";
+  otherInput.style.display = "none";
+  card.appendChild(otherInput);
 
-         <label>
-          <input type="checkbox" class="vipham" value="Sai đồng phục"> Sai đồng phục
-        </label><br>
+  const controls = document.createElement("div");
+  controls.className = "mt-4 flex flex-wrap items-center gap-2";
 
-            <label>
-          <input type="checkbox" class="vipham" value="Không thẻ sinh viên"> Không thẻ sinh viên
-        </label><br>
-          <label>
-            <input type="checkbox" class="vipham" value="Vắng có phép"> Vắng có phép
-          </label><br>
+  const dateInput = document.createElement("input");
+  dateInput.type = "date";
+  dateInput.id = "date";
+  dateInput.className = "border p-2";
+  dateInput.value = localStorage.getItem("vp_last_date") || todayString();
+  dateInput.addEventListener("change", () =>
+    localStorage.setItem("vp_last_date", dateInput.value));
 
-          <label>
-            <input type="checkbox" class="vipham" value="Vắng không phép"> Vắng không phép
-          </label><br>
+  const buoiSelect = document.createElement("select");
+  buoiSelect.id = "buoi";
+  buoiSelect.className = "border p-2";
+  ["Sáng", "Chiều"].forEach((v) => {
+    const opt = document.createElement("option");
+    opt.textContent = v;
+    buoiSelect.appendChild(opt);
+  });
+  buoiSelect.value = localStorage.getItem("vp_last_buoi") || defaultBuoi();
+  buoiSelect.addEventListener("change", () =>
+    localStorage.setItem("vp_last_buoi", buoiSelect.value));
 
-          <label>
-            <input type="checkbox" class="vipham" value="Vắng chào cờ"> Vắng chào cờ
-          </label><br>
-        <label>
-          <input type="checkbox" id="viphamKhac" onchange="toggleOtherViolation()"> Khác
-        </label>
+  controls.append(dateInput, buoiSelect);
+  card.appendChild(controls);
 
-        <input
-          type="text"
-          id="otherViolation"
-          placeholder="Nhập lỗi vi phạm khác..."
-          class="border p-2 mt-2 w-full"
-          style="display:none;"
-        >
-      </div>
+  const actions = document.createElement("div");
+  actions.className = "mt-4 flex flex-wrap gap-2";
 
-      <div class="mt-4">
-        <input type="date" id="date" class="border p-2">
-        <select id="buoi" class="border p-2">
-          <option>Sáng</option>
-          <option>Chiều</option>
-        </select>
-      </div>
+  const addBtn = document.createElement("button");
+  addBtn.type = "button";
+  addBtn.className = "bg-blue-600 text-white px-4 py-2 rounded";
+  addBtn.textContent = "Thêm và quay lại danh sách lớp";
+  addBtn.onclick = () => addViolation(false);
 
-      <button onclick="addViolation()" class="mt-4 bg-blue-600 text-white px-4 py-2 rounded">
-        Thêm vào danh sách vi phạm
-      </button>
-    </div>
-  `;
+  const addMoreBtn = document.createElement("button");
+  addMoreBtn.type = "button";
+  addMoreBtn.className = "bg-slate-200 text-slate-800 px-4 py-2 rounded";
+  addMoreBtn.textContent = "Thêm và nhập tiếp";
+  addMoreBtn.onclick = () => addViolation(true);
+
+  actions.append(addBtn, addMoreBtn);
+  card.appendChild(actions);
+  content.appendChild(card);
 }
 
 function toggleOtherViolation() {
   const checkbox = document.getElementById("viphamKhac");
   const input = document.getElementById("otherViolation");
+  if (!checkbox || !input) return;
 
   if (checkbox.checked) {
     input.style.display = "block";
@@ -495,40 +534,52 @@ function toggleOtherViolation() {
 }
 
 // ================= ADD VIOLATION =================
-function addViolation() {
+async function addViolation(keepForm) {
   const date = document.getElementById("date").value;
   const buoi = document.getElementById("buoi").value;
 
   if (!date) {
-    alert("Vui lòng chọn ngày!");
+    notify("Vui lòng chọn ngày!", "error");
     return;
   }
 
-  let violations = [];
-
-
-  // 1. Lỗi có sẵn
-  document.querySelectorAll(".vipham:checked").forEach(cb => {
+  const violations = [];
+  document.querySelectorAll(".vipham:checked").forEach((cb) => {
     violations.push(cb.value);
   });
 
-  // 2. Lỗi khác
   const otherCheckbox = document.getElementById("viphamKhac");
   const otherInput = document.getElementById("otherViolation");
-
   if (otherCheckbox.checked) {
-    if (otherInput.value.trim() === "") {
-      alert("Vui lòng nhập lỗi vi phạm khác!");
+    const other = otherInput.value.trim();
+    if (!other) {
+      notify("Vui lòng nhập lỗi vi phạm khác!", "error");
+      otherInput.focus();
       return;
     }
-    violations.push(otherInput.value.trim());
+    violations.push(other);
   }
 
   if (violations.length === 0) {
-    alert("Chưa chọn lỗi vi phạm!");
+    notify("Chưa chọn lỗi vi phạm!", "warn");
     return;
   }
-  // 3. Thêm vào danh sách
+
+  const buoiCode = buoi.toUpperCase().replace("Á", "A").replace("Ề", "E");
+  const duplicate = violationList.some((v) =>
+    v["Mã SV"] === selected.sv.maSV &&
+    v["Ngày"] === date &&
+    v["Buổi"] === buoiCode
+  );
+  if (duplicate) {
+    const ok = await ask(
+      "Sinh viên này đã có vi phạm trong ngày " + date + " buổi " + buoi + ".\n" +
+      "Bạn có chắc muốn thêm dòng trùng không?",
+      { title: "Có thể trùng lặp", okText: "Vẫn thêm", danger: true }
+    );
+    if (!ok) return;
+  }
+
   violationList.push({
     "Mã SV": selected.sv.maSV,
     "Họ tên": selected.sv.tenSV,
@@ -536,70 +587,96 @@ function addViolation() {
     "Khóa": selected.khoaHoc,
     "Khoa": selected.khoa,
     "Ngày": date,
-    "Buổi": buoi.toUpperCase().replace("Á", "A").replace("Ề", "E"), // SANG / CHIEU
+    "Buổi": buoiCode,
     "Vi phạm": violations.join(", "),
     "Người nhập": localStorage.getItem("nguoiNhap")
   });
 
+  localStorage.setItem("vp_last_date", date);
+  localStorage.setItem("vp_last_buoi", buoi);
   saveData();
   renderViolationTable();
+  notify("Đã thêm vào danh sách vi phạm.", "success");
 
-  alert("Đã thêm vào danh sách vi phạm");
+  if (keepForm) {
+    document.querySelectorAll(".vipham:checked, #viphamKhac").forEach((cb) => {
+      cb.checked = false;
+      cb.closest(".vp-chip")?.classList.remove("selected");
+    });
+    toggleOtherViolation();
+  } else {
+    showSinhVien(selected.khoa, selected.khoaHoc, selected.lop);
+  }
 }
 
 
-// ================= EXPORT =================
-async function exportExcel() {
+// ================= GỬI LÊN FIREBASE (không phải xuất Excel) =================
+async function guiViPham() {
   if (violationList.length === 0) {
-    alert("Chưa có dữ liệu!");
+    notify("Chưa có dữ liệu để gửi!", "warn");
     return;
   }
-
   if (isSending) return;
 
-  if (!confirm("Gửi dữ liệu lên hệ thống chung?")) return;
+  const ok = await ask(
+    "Gửi " + violationList.length + " dòng vi phạm lên hệ thống chung?",
+    { title: "Gửi dữ liệu", okText: "Gửi" }
+  );
+  if (!ok) return;
 
   isSending = true;
+  const label = document.getElementById("sendLabel");
+  if (label) label.textContent = "Đang gửi…";
 
   try {
     await window.sendViolations(violationList);
-    alert("Đã gửi thành công!");
     violationList = [];
     saveData();
     renderViolationTable();
+    notify("Đã gửi thành công!", "success");
   } catch (e) {
     console.error(e);
-    // sendViolations đã gỡ khỏi violationList những bản gửi THÀNH CÔNG,
-    // nên giờ đây chỉ còn phần CHƯA gửi → lưu lại phần đó
+    // sendViolations đã gỡ những bản gửi THÀNH CÔNG; phần còn lại giữ lại trên máy.
     saveData();
     renderViolationTable();
-    alert("Gửi thất bại. Kiểm tra mạng rồi thử lại.\nPhần chưa gửi vẫn còn trên máy, không bị mất.");
+    notify("Gửi thất bại. Phần chưa gửi vẫn còn trên máy, không bị mất.", "error");
+  } finally {
+    isSending = false;
+    updateSendCount();
   }
-
-  isSending = false;
 }
 
+// Giữ alias cho code cũ gọi exportExcel()
+window.exportExcel = guiViPham;
 
-function goToDanhSach() {
-  window.location.href = "danhsach.html";
-}
 
 function goBack() {
-  if (history.length > 0) {
-    history.pop()();
+  if (navStack.length > 0) {
+    navStack.pop()();
   }
 }
 // KHI OUT RA VẪN CÒN DỮ LIỆU
 function saveData() {
-  localStorage.setItem("violationList", JSON.stringify(violationList));
+  localStorage.setItem(violationKey(), JSON.stringify(violationList));
+  updateSendCount();
 }
 
 function loadData() {
-  const dataSaved = localStorage.getItem("violationList");
-  if (dataSaved) {
-    violationList = JSON.parse(dataSaved);
-    renderViolationTable();
+  let raw = localStorage.getItem(violationKey());
+  // Di chuyển dữ liệu từ key cũ (không theo uid) sang key mới.
+  if (!raw && localStorage.getItem("violationList")) {
+    raw = localStorage.getItem("violationList");
+    localStorage.setItem(violationKey(), raw);
+    localStorage.removeItem("violationList");
   }
+  if (raw) {
+    try {
+      violationList = JSON.parse(raw) || [];
+    } catch {
+      violationList = [];
+    }
+  }
+  renderViolationTable();
 }
 //AUTOCOMPLETE
 function autoCompleteSV(khoa, khoaHoc, lop) {
@@ -622,16 +699,19 @@ function autoCompleteSV(khoa, khoaHoc, lop) {
     const div = document.createElement("div");
     div.className = "p-2 hover:bg-blue-100 cursor-pointer";
 
-    div.innerHTML = `
-      <div class="font-medium">${sv.tenSV}</div>
-      <div class="text-xs text-gray-500">${sv.maSV}</div>
-    `;
+    const name = document.createElement("div");
+    name.className = "font-medium";
+    name.textContent = sv.tenSV;
+    const code = document.createElement("div");
+    code.className = "text-xs text-gray-500";
+    code.textContent = sv.maSV;
+    div.append(name, code);
 
     div.onclick = () => {
       document.getElementById("searchSV").value = `${sv.tenSV} (${sv.maSV})`;
       box.classList.add("hidden");
 
-      history.push(() => showSinhVien(khoa, khoaHoc, lop));
+      navStack.push(() => showSinhVien(khoa, khoaHoc, lop));
       selected.sv = sv;
       showViPham();
     };
@@ -660,27 +740,6 @@ function mobileNavOff(){
     if(icon) icon.className = "fa-solid fa-bars";
 }
 //==================================TÌM KIẾM==============================================
-function getAllSinhVien() {
-  const result = [];
-
-  for (const khoa in data) {
-    for (const khoaHoc in data[khoa]) {
-      for (const lop in data[khoa][khoaHoc]) {
-        data[khoa][khoaHoc][lop].forEach(sv => {
-          result.push({
-            ...sv,
-            khoa,
-            khoaHoc,
-            lop
-          });
-        });
-      }
-    }
-  }
-
-  return result;
-}
-
 let globalSearchTimer = null;
 function globalSearchSV() {
   clearTimeout(globalSearchTimer);
@@ -711,7 +770,10 @@ function renderGlobalResults(matched, keyword) {
   box.innerHTML = "";
 
   if (!matched.length) {
-    box.innerHTML = `<div class="p-2 text-gray-500">Không tìm thấy theo tên/mã SV.</div>`;
+    const empty = document.createElement("div");
+    empty.className = "p-2 text-gray-500";
+    empty.textContent = "Không tìm thấy theo tên/mã SV.";
+    box.appendChild(empty);
 
     // Tìm sâu: chỉ tải toàn bộ khi người dùng chủ động bấm (tránh tốn lượt đọc)
     const deepBtn = document.createElement("button");
@@ -719,10 +781,11 @@ function renderGlobalResults(matched, keyword) {
     deepBtn.className = "block w-full text-left p-2 text-blue-600 hover:bg-blue-50 text-sm";
     deepBtn.textContent = "Tìm trong toàn bộ danh sách (tốn nhiều lượt đọc)";
     deepBtn.onclick = async () => {
-      if (!confirm(
+      if (!(await ask(
         "Tìm trong toàn bộ danh sách sẽ tải toàn bộ sinh viên về máy " +
-        "(có thể tốn hàng nghìn lượt đọc Firestore). Chỉ nên dùng khi thật sự cần.\n\nTiếp tục?"
-      )) return;
+        "(có thể tốn hàng nghìn lượt đọc Firestore). Chỉ nên dùng khi thật sự cần.\n\nTiếp tục?",
+        { title: "Tìm sâu", okText: "Tiếp tục" }
+      ))) return;
 
       deepBtn.disabled = true;
       deepBtn.textContent = "Đang tải toàn bộ…";
@@ -739,7 +802,11 @@ function renderGlobalResults(matched, keyword) {
         renderGlobalResults(found, keyword);
       } catch (e) {
         console.error(e);
-        box.innerHTML = `<div class="p-2 text-red-500">Không tải được dữ liệu. Kiểm tra mạng rồi thử lại.</div>`;
+        box.innerHTML = "";
+        const err = document.createElement("div");
+        err.className = "p-2 text-red-500";
+        err.textContent = "Không tải được dữ liệu. Kiểm tra mạng rồi thử lại.";
+        box.appendChild(err);
       }
     };
     box.appendChild(deepBtn);
@@ -751,25 +818,26 @@ function renderGlobalResults(matched, keyword) {
     const div = document.createElement("div");
     div.className = "p-2 hover:bg-blue-100 cursor-pointer";
 
-    div.innerHTML = `
-      <div class="font-medium">${sv.tenSV}</div>
-      <div class="text-xs text-gray-500">
-        ${sv.maSV} — ${sv.lop} — ${sv.khoaHoc}
-      </div>
-    `;
+    const name = document.createElement("div");
+    name.className = "font-medium";
+    name.textContent = sv.tenSV;
+    const meta = document.createElement("div");
+    meta.className = "text-xs text-gray-500";
+    meta.textContent = sv.maSV + " — " + sv.lop + " — " + sv.khoaHoc;
+    div.append(name, meta);
 
     div.onclick = () => {
       box.classList.add("hidden");
       document.getElementById("globalSearch").value = "";
 
       // RESET HISTORY (rất quan trọng)
-      history = [];
+      navStack = [];
 
       // PUSH LẠI ĐẦY ĐỦ LUỒNG
-      history.push(showKhoa);
-      history.push(() => showKhoaHoc(sv.khoa));
-      history.push(() => showLop(sv.khoa, sv.khoaHoc));
-      history.push(() => showSinhVien(sv.khoa, sv.khoaHoc, sv.lop));
+      navStack.push(showKhoa);
+      navStack.push(() => showKhoaHoc(sv.khoa));
+      navStack.push(() => showLop(sv.khoa, sv.khoaHoc));
+      navStack.push(() => showSinhVien(sv.khoa, sv.khoaHoc, sv.lop));
 
       // SET STATE
       selected.khoa = sv.khoa;
@@ -815,7 +883,7 @@ async function runGlobalSearch() {
 async function loadStudents() {
   try {
     const content = document.getElementById("content");
-    if (content) content.innerHTML = '<div class="col-span-3 text-gray-500 p-4">Đang tải cây khoa / khóa / lớp…</div>';
+    if (content) content.innerHTML = '<div class="col-span-full text-gray-600 p-4">Đang tải cây khoa / khóa / lớp…</div>';
 
     const { getStudentTree } = await import("./student-data.js");
     const metaTree = await getStudentTree();
@@ -849,7 +917,7 @@ async function loadStudents() {
     loadData();
   } catch (e) {
     console.error(e);
-    alert("Lỗi tải danh sách SV từ Firebase.\n" + (e.message || e));
+    notify("Lỗi tải danh sách SV từ Firebase: " + (e.message || e), "error");
   }
 }
 
@@ -865,6 +933,31 @@ async function loadStudents() {
 </div>
 
 <style>
+/* ===== CHIP LỖI VI PHẠM: dễ bấm trên điện thoại ===== */
+.vp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+  transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease;
+}
+.vp-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.vp-chip.selected {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, .25);
+}
+.vp-chip:active { transform: scale(.97); }
+
 /* ===== NÚT CÚP XẾP HẠNG ===== */
 .cup-btn {
   position: fixed;
@@ -878,15 +971,13 @@ async function loadStudents() {
   padding: 0;
   border: none;
   cursor: pointer;
-  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 50%, #d97706 100%);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s ease;
+  transition: transform 0.18s ease;
 }
 .cup-btn:hover { transform: scale(1.08); }
 .cup-btn:active { transform: scale(0.94); }
 .cup-icon {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   display: block;
 }
 /* ===== NÚT TRÒN: ĐỔI NGƯỜI NHẬP + QUẢN LÍ SV (giống cúp xếp hạng) ===== */
@@ -913,11 +1004,6 @@ async function loadStudents() {
   overflow: hidden;
 }
 #doorBtn img { display: block; }
-/* Quản lí sinh viên — màu tím, chỉ admin/quản lí thấy */
-#svBtn {
-  background: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 60%, #6d28d9 100%);
-}
-
 /* ===== ĐIỆN THOẠI: nút 3 gạch ☰ góc phải, bấm mới hiện 3 icon ===== */
 @media (max-width: 767.98px) {
   /* che 3 icon, chỉ hiện khi mở menu */
@@ -989,22 +1075,22 @@ async function loadStudents() {
 </style>
 
 <!-- NÚT MENU 3 GẠCH ☰ (chỉ điện thoại) -->
-<button id="menuBtn" onclick="toggleMobileNav()" title="Menu">
+<button id="menuBtn" class="btn-glass" onclick="toggleMobileNav()" title="Menu">
   <i id="menuIcon" class="fa-solid fa-bars"></i>
 </button>
 
 <!-- NÚT TRÒN HỒ SƠ CÁ NHÂN (avatar) -->
-<button id="doorBtn" class="icon-btn" onclick="mobileNavOff(); openProfile()" title="Hồ sơ cá nhân">
+<button id="doorBtn" class="icon-btn btn-glass" onclick="mobileNavOff(); openProfile()" title="Hồ sơ cá nhân">
   <img id="doorAvatar" alt="Hồ sơ" style="width:100%;height:100%;border-radius:9999px;object-fit:cover;">
 </button>
 
 <!-- NÚT TRÒN QUẢN LÍ SINH VIÊN (chỉ admin/quản lí) -->
-<button id="svBtn" class="icon-btn" data-manager-only onclick="mobileNavOff(); openQuanlySV()" title="Quản lí sinh viên">
+<button id="svBtn" class="icon-btn btn-glass" data-manager-only onclick="mobileNavOff(); openQuanlySV()" title="Quản lí sinh viên">
   <i class="fa-solid fa-user-graduate"></i>
 </button>
 
 <!-- NÚT CÚP: xếp hạng người nhập (điện thoại: trong menu ☰ / máy tính: dưới sidebar) -->
-<button id="cupBtn" class="cup-btn" onclick="mobileNavOff(); openRanking()" title="Xếp hạng người nhập">
+<button id="cupBtn" class="cup-btn btn-glass" onclick="mobileNavOff(); openRanking()" title="Xếp hạng người nhập">
   <svg class="cup-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <path d="M6.4 5.2C4.4 6 3.6 7.7 4.1 9.3c.4 1.4 2 2 3.4 1.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
     <path d="M17.6 5.2c2 .8 2.8 2.5 2.3 4.1-.4 1.4-2 2-3.4 1.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
@@ -1015,20 +1101,22 @@ async function loadStudents() {
 </button>
 
 <!-- MODAL XẾP HẠNG NGƯỜI NHẬP -->
-<div id="rankingModal" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4">
-  <div class="absolute inset-0 bg-black/60" onclick="closeRanking()"></div>
+<div id="rankingModal" role="dialog" aria-modal="true" aria-labelledby="rankingTitle"
+     class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4">
+  <div class="absolute inset-0 bg-black/60" onclick="closeRanking()" aria-hidden="true"></div>
   <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[85vh] flex flex-col">
     <div class="p-4 border-b flex items-center justify-between shrink-0">
-      <h3 class="text-lg font-bold text-gray-800">
+      <h3 id="rankingTitle" class="text-lg font-bold text-gray-800">
         <i class="fa-solid fa-trophy text-amber-500 mr-1"></i> Xếp hạng người nhập
       </h3>
-      <button onclick="closeRanking()" class="text-gray-400 hover:text-gray-600 text-xl leading-none px-1">✕</button>
+      <button onclick="closeRanking()" aria-label="Đóng bảng xếp hạng"
+              class="text-gray-600 hover:text-gray-900 text-xl leading-none px-1">✕</button>
     </div>
     <div class="px-4 pt-3 flex gap-2 shrink-0">
-      <button id="rankWeek" class="rank-tab" onclick="setRankPeriod('week')">Tuần này</button>
-      <button id="rankMonth" class="rank-tab active" onclick="setRankPeriod('month')">Tháng này</button>
+      <button id="rankWeek" class="rank-tab" aria-label="Xem xếp hạng tuần này" onclick="setRankPeriod('week')">Tuần này</button>
+      <button id="rankMonth" class="rank-tab active" aria-label="Xem xếp hạng tháng này" onclick="setRankPeriod('month')">Tháng này</button>
     </div>
-    <p id="rankNote" class="px-4 pt-2 pb-1 text-xs text-gray-400 shrink-0 text-center">Hết tháng tự reset.</p>
+    <p id="rankNote" class="px-4 pt-2 pb-1 text-xs text-gray-600 shrink-0 text-center">Xếp theo số dòng đã nhập. Hết tháng tự reset.</p>
     <div id="rankList" class="overflow-y-auto p-4 space-y-2"></div>
   </div>
 </div>
@@ -1087,7 +1175,7 @@ async function loadRanking(force) {
     return;
   }
   rankLoading = true;
-  listEl.innerHTML = '<div class="text-center text-gray-400 py-6">Đang tải...</div>';
+  listEl.innerHTML = '<div class="text-center text-gray-600 py-6">Đang tải...</div>';
   try {
     const rankingCoso = rankCoso();
     const nowD = new Date();
@@ -1168,23 +1256,18 @@ function renderRanking(list) {
   const el = document.getElementById("rankList");
   const isMonth = rankPeriod === "month";
   const countKey = isMonth ? "countMonth" : "countWeek";
-  const loiKey = isMonth ? "loiMonth" : "loiWeek";
   document.getElementById("rankNote").textContent = isMonth
-    ? "Hết tháng tự reset."
-    : "Hết tuần tự reset.";
+    ? "Xếp theo số dòng đã nhập. Hết tháng tự reset."
+    : "Xếp theo số dòng đã nhập. Hết tuần tự reset.";
 
   const sorted = list
-    .map(x => ({
-      name: x.name,
-      rows: x[countKey] || 0,   // số dòng nhập
-      loi: x[loiKey] || 0       // số lỗi bắt được
-    }))
-    .filter(x => x.rows > 0 || x.loi > 0)
-    .sort((a, b) => b.loi - a.loi || b.rows - a.rows);
+    .map(x => ({ name: x.name, rows: x[countKey] || 0 }))
+    .filter(x => x.rows > 0)
+    .sort((a, b) => b.rows - a.rows);
 
   el.innerHTML = "";
   if (sorted.length === 0) {
-    el.innerHTML = '<div class="text-center text-gray-400 py-6">Chưa có dữ liệu trong kỳ này.</div>';
+    el.innerHTML = '<div class="text-center text-gray-600 py-6">Chưa có dữ liệu trong kỳ này.</div>';
     return;
   }
 
@@ -1196,7 +1279,7 @@ function renderRanking(list) {
     const badge = document.createElement("div");
     badge.className =
       "w-9 h-9 flex items-center justify-center rounded-full text-lg shrink-0 " +
-      (i === 0 ? "bg-amber-100" : i === 1 ? "bg-slate-200" : i === 2 ? "bg-orange-100" : "bg-gray-100 text-gray-400");
+      (i === 0 ? "bg-amber-100" : i === 1 ? "bg-slate-200" : i === 2 ? "bg-orange-100" : "bg-gray-100 text-gray-600");
     badge.textContent = medals[i] || String(i + 1);
 
     const wrap = document.createElement("div");
@@ -1205,17 +1288,16 @@ function renderRanking(list) {
     name.className = "font-semibold text-gray-800 truncate";
     name.textContent = item.name;
 
-    // Số lỗi bắt được — nhỏ, màu xám nhạt (không ghi ra từng loại)
     const sub = document.createElement("div");
-    sub.className = "text-xs text-gray-400";
-    sub.textContent = item.loi + " lỗi";
+    sub.className = "text-xs text-gray-600";
+    sub.textContent = "số dòng đã nhập";
     wrap.appendChild(name);
     wrap.appendChild(sub);
 
-    // Số DÒNG đã nhập — lớn, đậm
     const num = document.createElement("div");
-    num.className = "text-xl font-bold " + (i === 0 ? "text-amber-500" : "text-gray-600");
+    num.className = "text-xl font-bold " + (i === 0 ? "text-amber-500" : "text-gray-700");
     num.textContent = item.rows;
+    num.setAttribute("aria-label", item.rows + " dòng");
 
     row.append(badge, wrap, num);
     el.appendChild(row);
@@ -1231,11 +1313,19 @@ function setRankPeriod(p) {
 window.setRankPeriod = setRankPeriod;
 
 window.openRanking = () => {
-  document.getElementById("rankingModal").classList.remove("hidden");
+  const modal = document.getElementById("rankingModal");
+  modal.classList.remove("hidden");
+  document.addEventListener("keydown", onRankKey);
+  const closeBtn = modal.querySelector('button[aria-label="Đóng bảng xếp hạng"]');
+  if (closeBtn) closeBtn.focus();
   loadRanking(false);
 };
+function onRankKey(e) {
+  if (e.key === "Escape") window.closeRanking();
+}
 window.closeRanking = () => {
   document.getElementById("rankingModal").classList.add("hidden");
+  document.removeEventListener("keydown", onRankKey);
 };
 </script>
 <!-- PWA: đăng ký service worker (cài app / mở nhanh) -->

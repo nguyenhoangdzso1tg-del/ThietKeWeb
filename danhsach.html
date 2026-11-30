@@ -278,18 +278,21 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
   .top-link { width: 100%; justify-content: center; }
 }
 </style>
+  <script src="ui.js"></script>
 </head>
 <body>
 <div class="topbar">
-  <a href="index.html" class="btn">
-    <i class="fa-solid fa-arrow-left"></i> Quay lại nhập vi phạm
+  <a href="index.html" class="btn top-back">
+    <i class="fa-solid fa-arrow-left"></i>
+    <span class="top-full">Quay lại nhập vi phạm</span>
+    <span class="top-short">Quay lại</span>
   </a>
   <div class="topbar-right">
-    <a href="profile.html" class="top-link">
-      <i class="fa-solid fa-user"></i> Hồ sơ
+    <a href="profile.html" class="top-link" title="Hồ sơ">
+      <i class="fa-solid fa-user"></i><span>Hồ sơ</span>
     </a>
-    <a href="admin.html" class="top-link" data-admin-only style="display:none;">
-      <i class="fa-solid fa-users-gear"></i> Quản trị
+    <a href="admin.html" class="top-link" data-admin-only style="display:none;" title="Quản trị">
+      <i class="fa-solid fa-users-gear"></i><span>Quản trị</span>
     </a>
   </div>
 </div>
@@ -376,6 +379,90 @@ function goBackWeb1() {
 }
 </script>
 <link rel="stylesheet" href="style.css">
+<style>
+/* ===== Mobile: gọn thanh trên + bộ lọc (đặt sau style.css để override) ===== */
+.top-short { display: none; }
+
+@media (max-width: 768px) {
+  /* Thanh trên: 1 hàng, nút nhỏ gọn */
+  .topbar {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+  }
+  .topbar .btn,
+  .topbar-right,
+  .top-link {
+    width: auto !important;
+  }
+  .topbar .top-back {
+    flex: 0 0 auto;
+    min-height: 38px !important;
+    padding: 8px 10px !important;
+    font-size: 13px !important;
+    justify-content: flex-start !important;
+  }
+  .top-full { display: none !important; }
+  .top-short { display: inline !important; }
+  .topbar-right { flex: 0 0 auto; flex-wrap: nowrap !important; gap: 6px !important; }
+  .top-link {
+    min-height: 38px !important;
+    padding: 8px 10px !important;
+    font-size: 13px !important;
+  }
+  .top-link span { display: none !important; }
+
+  /* Bộ lọc: ô ngày ngắn lại, các nút xếp hàng gọn */
+  .filter-box { gap: 8px !important; margin-bottom: 12px !important; }
+  .filter-box .left {
+    flex-direction: row !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  #filterDate {
+    width: 160px !important;
+    min-width: 0 !important;
+    max-width: 160px !important;
+    min-height: 38px !important;
+    height: 38px !important;
+    padding: 8px 10px !important;
+    font-size: 14px !important;
+    flex: 0 0 160px !important;
+    box-sizing: border-box !important;
+  }
+  .filter-btn,
+  .btn-trash,
+  .btn-confirm-delete,
+  .btn-cancel-select {
+    width: auto !important;
+    min-height: 38px !important;
+    padding: 8px 12px !important;
+    font-size: 13px !important;
+    flex: 0 0 auto !important;
+  }
+  .month-delete-wrap {
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    width: auto !important;
+    gap: 8px !important;
+  }
+  #filterMonth {
+    width: 140px !important;
+    min-width: 0 !important;
+    min-height: 38px !important;
+    height: 38px !important;
+    padding: 8px 10px !important;
+    font-size: 14px !important;
+    box-sizing: border-box !important;
+  }
+  #selectAllWrap { font-size: 13px !important; }
+}
+</style>
 <script type="module" src="list.js"></script>
 <div id="undoToast" style="
   position: fixed;

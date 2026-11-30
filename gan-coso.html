@@ -27,6 +27,7 @@
     th, td { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; }
     th { background: #f1f5f9; }
   </style>
+  <script src="ui.js"></script>
 </head>
 <body>
   <h1>Gán cơ sở cho dữ liệu cũ (chạy 1 lần)</h1>
@@ -109,14 +110,33 @@
         if (unknown.length > 0) {
           log("⚠️ " + unknown.length + " bản ghi KHÔNG nhận diện được khoa (cần xử lý thủ công):", "err");
           const tbl = document.createElement("table");
-          tbl.innerHTML = "<tr><th>Tên</th><th>Khoa</th><th>Ngày</th></tr>" +
-            unknown.map(u => `<tr><td>${u.hoTen || ""}</td><td>${u.khoa || "—"}</td><td>${u.ngay || ""}</td></tr>`).join("");
+          const head = document.createElement("tr");
+          ["Tên", "Khoa", "Ngày"].forEach((h) => {
+            const th = document.createElement("th");
+            th.textContent = h;
+            head.appendChild(th);
+          });
+          tbl.appendChild(head);
+          unknown.forEach((u) => {
+            const tr = document.createElement("tr");
+            [u.hoTen || "", u.khoa || "—", u.ngay || ""].forEach((value) => {
+              const td = document.createElement("td");
+              td.textContent = String(value);
+              tr.appendChild(td);
+            });
+            tbl.appendChild(tr);
+          });
           logEl.appendChild(tbl);
         }
 
         if (needing.length === 0) return;
 
-        if (!confirm("Gán cơ sở cho " + needing.length + " bản ghi cũ?")) return;
+        const ok = typeof window.uiConfirm === "function"
+          ? await window.uiConfirm("Gán cơ sở cho " + needing.length + " bản ghi cũ?", {
+              title: "Gán cơ sở", okText: "Gán"
+            })
+          : window.confirm("Gán cơ sở cho " + needing.length + " bản ghi cũ?");
+        if (!ok) return;
 
         const BATCH = 400;
         let done = 0;
