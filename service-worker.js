@@ -1,5 +1,5 @@
 /* Service Worker – Quản lí vi phạm (PWA): cache trang để mở nhanh + chạy khi không có mạng */
-const CACHE = "quan-li-vi-pham-v55";
+const CACHE = "quan-li-vi-pham-v56";
 
 const ASSETS = [
   "./",

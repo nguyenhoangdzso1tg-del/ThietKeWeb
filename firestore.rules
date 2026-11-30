@@ -39,6 +39,16 @@ service cloud.firestore {
       return userData().coso;
     }
 
+    // Admin cứng: chỉ chính gmail này được sửa/xoá hồ sơ của nó
+    function isHardAdminSelf() {
+      return signedIn()
+        && request.auth.token.email == 'nguyenhoangdzso1tg@gmail.com';
+    }
+
+    function isHardAdminDoc() {
+      return resource.data.email == 'nguyenhoangdzso1tg@gmail.com';
+    }
+
     /* ---------- Hồ sơ người dùng ---------- */
     match /users/{uid} {
 
@@ -56,18 +66,20 @@ service cloud.firestore {
         && request.resource.data.rejected == false
         && request.resource.data.coso == '';
 
-      // Admin sửa mọi trường (duyệt, vai trò, cơ sở...).
-      // Người dùng chỉ sửa được tên / avatar / giao diện của chính mình.
-      allow update: if isAdmin()
-        || (isSelf()
-            && request.resource.data.role == resource.data.role
-            && request.resource.data.approved == resource.data.approved
-            && request.resource.data.rejected == resource.data.rejected
-            && request.resource.data.coso == resource.data.coso
-            && request.resource.data.email == resource.data.email
-            && request.resource.data.createdAt == resource.data.createdAt);
+      // Admin cứng không bị bất kỳ admin nào khác chỉnh sửa/khoá/xoá.
+      // Admin khác sửa mọi trường; người dùng chỉ sửa tên/avatar/giao diện của chính mình.
+      allow update: if isHardAdminDoc()
+        ? isHardAdminSelf()
+        : (isAdmin()
+            || (isSelf()
+                && request.resource.data.role == resource.data.role
+                && request.resource.data.approved == resource.data.approved
+                && request.resource.data.rejected == resource.data.rejected
+                && request.resource.data.coso == resource.data.coso
+                && request.resource.data.email == resource.data.email
+                && request.resource.data.createdAt == resource.data.createdAt));
 
-      allow delete: if isAdmin();
+      allow delete: if isHardAdminDoc() ? isHardAdminSelf() : isAdmin();
     }
 
     /* ---------- Siêu dữ liệu (cây Khoa → Khóa → Lớp) ---------- */

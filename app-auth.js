@@ -278,6 +278,7 @@ export function applyProfileUI(profile) {
 
   // Dùng cho CSS: user thường không có nút Quản lí SV -> dồn nút Cúp lại gần
   document.body.classList.toggle("no-manager", !canManage(profile));
+  document.body.classList.toggle("is-admin", isAdmin(profile));
 
   document.querySelectorAll("[data-profile-name]").forEach((el) => {
     el.textContent = profile.displayName || profile.email || "Người dùng";

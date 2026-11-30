@@ -1300,9 +1300,13 @@ html[data-theme="dark"] .table-scroll::-webkit-scrollbar-thumb {
 }
 @media (max-width: 767.98px) {
   #rankBtnSidebar {
+    display: none;
+  }
+  body.is-admin #rankBtnSidebar {
     display: inline-flex;
   }
-  #cupBtn {
+  /* Admin đã có nút Thành tích trong sidebar -> ẩn cúp trong menu ☰ */
+  body.is-admin.mobile-nav-open #cupBtn {
     display: none !important;
   }
 }

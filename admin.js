@@ -24,6 +24,18 @@ const profile = await requireApproved({
 let allUsers = [];
 let loading = false;
 
+/* Admin cứng: chỉ chính tài khoản này được sửa chính nó */
+const HARD_ADMIN_EMAIL = "nguyenhoangdzso1tg@gmail.com";
+function isHardAdmin(u) {
+  return String((u && u.email) || "").trim().toLowerCase() === HARD_ADMIN_EMAIL;
+}
+function isHardAdminSelf() {
+  return String((profile && profile.email) || "").trim().toLowerCase() === HARD_ADMIN_EMAIL;
+}
+function isLockedHardAdmin(u) {
+  return isHardAdmin(u) && !isHardAdminSelf();
+}
+
 const listEl = document.getElementById("userList");
 const searchInput = document.getElementById("searchInput");
 const filterStatus = document.getElementById("filterStatus");
@@ -215,7 +227,16 @@ function render() {
 function cardHtml(u) {
   const st = statusOf(u);
   const isSelf = u.id === profile.id;
+  const locked = isLockedHardAdmin(u);
   const role = u.role || "user";
+
+  const disabledAttrs = locked
+    ? ' disabled title="Admin cứng — chỉ chính tài khoản này được chỉnh"'
+    : "";
+
+  const lockedTag = isHardAdmin(u)
+    ? '<span class="tag locked"><i class="fa-solid fa-shield-halved"></i> Admin cứng</span>'
+    : "";
 
   const statusTag = isSelf
     ? '<span class="tag self"><i class="fa-solid fa-user-check"></i> Bạn</span>'
@@ -258,11 +279,15 @@ function cardHtml(u) {
   const approveBtn =
     st === "approved"
       ? ""
-      : '<button type="button" class="approve-btn" data-action="approve"><i class="fa-solid fa-check"></i> Duyệt</button>';
+      : '<button type="button" class="approve-btn" data-action="approve"' +
+        disabledAttrs +
+        '><i class="fa-solid fa-check"></i> Duyệt</button>';
 
   const rejectBtn =
     st === "approved" && !isSelf
-      ? '<button type="button" class="reject-btn" data-action="reject"><i class="fa-solid fa-lock"></i> Thu hồi</button>'
+      ? '<button type="button" class="reject-btn" data-action="reject"' +
+        disabledAttrs +
+        '><i class="fa-solid fa-lock"></i> Thu hồi</button>'
       : "";
 
   return (
@@ -273,6 +298,7 @@ function cardHtml(u) {
           '<div class="u-name">' +
             escapeHtml(u.displayName || "Người dùng") +
             statusTag +
+            lockedTag +
           "</div>" +
           '<div class="u-email">' + escapeHtml(u.email || "(không có email)") + "</div>" +
           '<div class="u-meta">Tạo lúc: ' + escapeHtml(formatTime(u.createdAt)) +
@@ -283,16 +309,20 @@ function cardHtml(u) {
       '<div class="u-controls">' +
         '<div class="ctrl">' +
           "<label>Vai trò</label>" +
-          '<select data-action="role">' + roleOptions + "</select>" +
+          '<select data-action="role"' + disabledAttrs + ">" + roleOptions + "</select>" +
         "</div>" +
         '<div class="ctrl">' +
           "<label>Cơ sở</label>" +
-          '<select data-action="coso">' + cosoOptions + "</select>" +
+          '<select data-action="coso"' + disabledAttrs + ">" + cosoOptions + "</select>" +
         "</div>" +
         approveBtn +
         rejectBtn +
         '<button type="button" class="delete-btn" data-action="delete"' +
-          (isSelf ? " disabled title=\"Không thể tự xoá\"" : "") +
+          (locked
+            ? ' disabled title="Admin cứng — chỉ chính tài khoản này được chỉnh"'
+            : isSelf
+            ? ' disabled title="Không thể tự xoá"'
+            : "") +
           '><i class="fa-solid fa-trash-can"></i> Xoá</button>' +
       "</div>" +
     "</div>"
@@ -314,6 +344,12 @@ function renderStats() {
 async function saveUser(uid, patch, successText) {
   const user = allUsers.find((u) => u.id === uid);
   if (!user) return;
+
+  if (isLockedHardAdmin(user)) {
+    showToast("Không thể chỉnh sửa admin cứng (" + HARD_ADMIN_EMAIL + ").", true);
+    render();
+    return;
+  }
 
   try {
     await updateDoc(doc(db, "users", uid), {
@@ -340,6 +376,13 @@ async function saveUser(uid, patch, successText) {
 
 async function removeUser(uid) {
   const user = allUsers.find((u) => u.id === uid);
+
+  if (isLockedHardAdmin(user)) {
+    showToast("Không thể xoá admin cứng (" + HARD_ADMIN_EMAIL + ").", true);
+    render();
+    return;
+  }
+
   try {
     await deleteDoc(doc(db, "users", uid));
     allUsers = allUsers.filter((u) => u.id !== uid);
