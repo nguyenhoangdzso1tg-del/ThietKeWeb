@@ -113,8 +113,7 @@
 
   <h1 class="title">QUẢN LÝ VI PHẠM</h1>
 
-  <button onclick="goBack()" class="btn-base btn-back" data-admin-only
-     style="display:none;">
+  <button onclick="goBack()" class="btn-base btn-back">
     <i class="fa-solid fa-arrow-left"></i> Quay lại
   </button>
 
@@ -131,6 +130,12 @@
   <a href="calendar.html" class="btn-base btn-calendar">
     <i class="fa-solid fa-calendar-days"></i> Lịch vi phạm
   </a>
+
+  <!-- Thành tích: trên mobile xếp chung hàng với các nút trên (chỉ admin/quản lí) -->
+  <button id="rankBtnSidebar" onclick="openRanking()" class="btn-base btn-rank" data-manager-only>
+    <i class="fa-solid fa-trophy"></i> Thành tích
+  </button>
+
   <a href="admin.html" class="btn-base btn-admin" data-admin-only
      style="display:none;">
     <i class="fa-solid fa-users-gear"></i> Quản trị người dùng
@@ -211,6 +216,8 @@ if (profile) {
   });
   const sendEl = document.querySelector('#sidebar button[onclick="exportExcel()"]');
   if (sendEl) sendEl.style.display = "inline-flex";
+  const backEl = document.querySelector('#sidebar button[onclick="goBack()"]');
+  if (backEl) backEl.style.display = "inline-flex";
 
   const doorAvatar = document.getElementById("doorAvatar");
   if (doorAvatar) doorAvatar.src = profile.photoURL || DEFAULT_AVATAR;

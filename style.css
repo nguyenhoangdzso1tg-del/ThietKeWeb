@@ -1287,10 +1287,24 @@ html[data-theme="dark"] .table-scroll::-webkit-scrollbar-thumb {
   }
 }
 
-/* Luôn giữ 2 nút xem danh sách/lịch cho mọi người dùng (kể cả bản HTML cũ) */
+/* Luôn giữ các nút xem danh sách/lịch cho mọi người dùng (kể cả bản HTML cũ) */
 #sidebar a[href="danhsach.html"],
 #sidebar a[href="calendar.html"] {
   display: inline-flex !important;
+}
+
+/* Thành tích: mobile xếp chung sidebar, desktop giữ nút cúp nổi */
+#rankBtnSidebar {
+  display: none;
+  --lg-rgb: 245, 158, 11;
+}
+@media (max-width: 767.98px) {
+  #rankBtnSidebar {
+    display: inline-flex;
+  }
+  #cupBtn {
+    display: none !important;
+  }
 }
 
 @media (min-width: 768px) {
