@@ -4,7 +4,6 @@
 import { auth, googleProvider } from "./firebase.js";
 import {
   signInWithPopup,
-  signInWithRedirect,
   onAuthStateChanged,
   signOut
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
@@ -130,12 +129,14 @@ googleBtn.addEventListener("click", async () => {
       code === "auth/popup-blocked" ||
       code === "auth/operation-not-supported-in-this-environment"
     ) {
-      try {
-        await signInWithRedirect(auth, googleProvider);
-        return;
-      } catch (e2) {
-        console.error(e2);
-      }
+      // Không dùng signInWithRedirect trên GitHub Pages/mobile:
+      // nhiều trình duyệt chặn sessionStorage của authDomain -> lỗi "missing initial state".
+      setMsg(
+        "Trình duyệt đang chặn cửa sổ đăng nhập Google. " +
+        "Hãy cho phép popup cho trang này rồi thử lại, hoặc mở trang bằng Chrome/Safari thường (không dùng trình duyệt trong app).",
+        "error"
+      );
+      return;
     }
 
     if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {

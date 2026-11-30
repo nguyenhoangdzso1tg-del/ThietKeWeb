@@ -1199,3 +1199,101 @@ textarea {
     border-radius: 18px !important;
   }
 }
+
+/* ===== TÌM KIẾM + THANH CUỘN + NÚT CÚP MOBILE ===== */
+#globalSearch {
+  border-radius: 999px !important;
+  padding: 12px 18px !important;
+  border: 1.5px solid #cbd5e1;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+#globalSearch:focus {
+  outline: none !important;
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.18) !important;
+}
+#globalResult {
+  top: calc(100% + 8px);
+  padding: 6px;
+  border-radius: var(--soft-radius-lg) !important;
+  overflow-y: auto;
+  max-height: min(60vh, 420px);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+}
+#globalResult > div,
+#globalResult > button {
+  border-radius: 16px;
+}
+#globalResult::-webkit-scrollbar {
+  width: 8px;
+}
+#globalResult::-webkit-scrollbar-track {
+  background: transparent;
+}
+#globalResult::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.5);
+  border-radius: 999px;
+}
+html[data-theme="dark"] #globalResult {
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+/* Thanh cuộn ngang của bảng: thumb bo tròn, track trong suốt */
+.table-scroll {
+  border-radius: var(--soft-radius-lg);
+  overscroll-behavior-x: contain;
+}
+.table-scroll::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+.table-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 999px;
+}
+.table-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.table-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.55);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+}
+.table-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.75);
+  background-clip: padding-box;
+}
+html[data-theme="dark"] .table-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  background-clip: padding-box;
+}
+
+/* Trên điện thoại: ẩn thanh cuộn mặc định (vuốt ngang vẫn hoạt động) */
+@media (max-width: 767.98px) {
+  .table-scroll {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .table-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  #globalResult {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  #globalResult::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  body.no-manager #cupBtn {
+    left: 86px;
+  }
+}
+@media (max-width: 767.98px) {
+  body.no-manager.mobile-nav-open #cupBtn {
+    top: 94px;
+  }
+}

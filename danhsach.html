@@ -260,6 +260,20 @@ html[data-theme="dark"] .top-link {
   color: #e5edf7 !important;
 }
 html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
+
+/* Bảng nằm trong khung cuộn bo tròn (dùng chung style.css) */
+.table-scroll > table {
+  border-radius: 0;
+  box-shadow: none;
+}
+@media (max-width: 768px) {
+  body { padding: 14px; }
+  h2 { font-size: 18px; margin: 12px 0 16px; }
+  .topbar { flex-direction: column; align-items: stretch; }
+  .topbar .btn,
+  .topbar-right,
+  .top-link { width: 100%; justify-content: center; }
+}
 </style>
 </head>
 <body>
@@ -327,28 +341,30 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
   <div id="paginationTop"></div>
 </div>
 
-<table border="1">
-  <thead>
-  <tr>
-    <th class="col-select" id="thSelect">
-      <input type="checkbox" id="selectAllHeader" class="select-checkbox" title="Chọn tất cả trang này">
-    </th>
-    <th>Mã SV</th>
-    <th>Họ tên</th>
-    <th>Lớp</th>
-    <th>Khóa</th>
-    <th>Khoa</th>
-    <th>Ngày</th>
-    <th>Buổi</th>
-    <th>Vi phạm</th>
-    <th>Thời gian nhập</th>
-    <th>Người nhập</th>
-    <th>Xóa</th>
-  </tr>
-</thead>
+<div class="table-scroll">
+  <table border="1">
+    <thead>
+    <tr>
+      <th class="col-select" id="thSelect">
+        <input type="checkbox" id="selectAllHeader" class="select-checkbox" title="Chọn tất cả trang này">
+      </th>
+      <th>Mã SV</th>
+      <th>Họ tên</th>
+      <th>Lớp</th>
+      <th>Khóa</th>
+      <th>Khoa</th>
+      <th>Ngày</th>
+      <th>Buổi</th>
+      <th>Vi phạm</th>
+      <th>Thời gian nhập</th>
+      <th>Người nhập</th>
+      <th>Xóa</th>
+    </tr>
+  </thead>
 
-  <tbody id="list"></tbody>
-</table>
+    <tbody id="list"></tbody>
+  </table>
+</div>
 <div id="pagination" style="margin-top:20px; text-align:right;"></div>
 
 <script>

@@ -276,6 +276,9 @@ export function applyProfileUI(profile) {
   if (!profile) profile = getCachedProfile();
   if (!profile) return;
 
+  // Dùng cho CSS: user thường không có nút Quản lí SV -> dồn nút Cúp lại gần
+  document.body.classList.toggle("no-manager", !canManage(profile));
+
   document.querySelectorAll("[data-profile-name]").forEach((el) => {
     el.textContent = profile.displayName || profile.email || "Người dùng";
   });
