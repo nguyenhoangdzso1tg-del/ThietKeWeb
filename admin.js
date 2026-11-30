@@ -13,7 +13,9 @@ import {
 import {
   requireApproved,
   ROLE_LABEL,
-  DEFAULT_AVATAR
+  DEFAULT_AVATAR,
+  HARD_ADMIN_EMAIL,
+  isHardAdminProfile
 } from "./app-auth.js";
 
 const profile = await requireApproved({
@@ -24,13 +26,12 @@ const profile = await requireApproved({
 let allUsers = [];
 let loading = false;
 
-/* Admin cứng: chỉ chính tài khoản này được sửa chính nó */
-const HARD_ADMIN_EMAIL = "nguyenhoangdzso1tg@gmail.com";
+/* Admin tối cao: vai trò luôn là Admin, chỉ tự đổi được cơ sở */
 function isHardAdmin(u) {
-  return String((u && u.email) || "").trim().toLowerCase() === HARD_ADMIN_EMAIL;
+  return isHardAdminProfile(u);
 }
 function isHardAdminSelf() {
-  return String((profile && profile.email) || "").trim().toLowerCase() === HARD_ADMIN_EMAIL;
+  return isHardAdminProfile(profile);
 }
 function isLockedHardAdmin(u) {
   return isHardAdmin(u) && !isHardAdminSelf();
@@ -61,14 +62,15 @@ function init() {
 
     if (el.dataset.action === "role") {
       const newRole = el.value;
-      if (uid === profile.id && newRole !== "admin") {
-        const ok = confirm(
-          "Bạn đang tự hạ quyền chính mình khỏi Admin.\nSau khi lưu, bạn sẽ không còn vào được trang này.\n\nTiếp tục?"
-        );
-        if (!ok) {
-          render();
-          return;
-        }
+      if (isHardAdmin(user)) {
+        showToast("Vai trò của admin tối cao luôn là Admin — chỉ đổi được cơ sở.", true);
+        render();
+        return;
+      }
+      if (user.role === "admin" && !isHardAdminSelf()) {
+        showToast("Chỉ admin tối cao mới được đổi vai trò của admin khác.", true);
+        render();
+        return;
       }
       await saveUser(uid, { role: newRole }, "Đã đổi vai trò");
     }
@@ -227,19 +229,31 @@ function render() {
 function cardHtml(u) {
   const st = statusOf(u);
   const isSelf = u.id === profile.id;
+  const hard = isHardAdmin(u);
   const locked = isLockedHardAdmin(u);
   const role = u.role || "user";
 
+  // Admin thường không được đổi vai trò admin khác; chỉ admin tối cao được.
+  const peerAdminLocked = role === "admin" && !isHardAdminSelf();
+
+  // Vai trò bị khoá nếu là admin tối cao, hoặc là admin khác bị người thường nhìn vào.
+  const roleAttrs = hard
+    ? ' disabled title="Admin tối cao — vai trò luôn là Admin"'
+    : peerAdminLocked
+    ? ' disabled title="Chỉ admin tối cao mới được đổi vai trò của admin khác"'
+    : "";
+
+  // Các mục còn lại: admin khác không được sửa; chính admin tối cao đổi được cơ sở.
   const disabledAttrs = locked
-    ? ' disabled title="Admin cứng — chỉ chính tài khoản này được chỉnh"'
+    ? ' disabled title="Admin tối cao — chỉ chính tài khoản này được chỉnh"'
     : "";
 
   const lockedTag = isHardAdmin(u)
-    ? '<span class="tag locked"><i class="fa-solid fa-shield-halved"></i> Admin cứng</span>'
+    ? '<span class="tag locked">Admin</span>'
     : "";
 
   const statusTag = isSelf
-    ? '<span class="tag self"><i class="fa-solid fa-user-check"></i> Bạn</span>'
+    ? '<span class="tag self"><i class="fa-solid fa-user"></i> Bạn</span>'
     : st === "approved"
     ? '<span class="tag approved"><i class="fa-solid fa-circle-check"></i> Đã duyệt</span>'
     : st === "rejected"
@@ -290,6 +304,18 @@ function cardHtml(u) {
         '><i class="fa-solid fa-lock"></i> Thu hồi</button>'
       : "";
 
+  // Không render nút Xoá cho chính mình hoặc admin tối cao.
+  // Admin thường bị vô hiệu hoá khi nhìn vào admin khác.
+  const deleteDisabled = peerAdminLocked
+    ? ' disabled title="Chỉ admin tối cao mới được xoá admin khác"'
+    : "";
+
+  const deleteBtn = isSelf || locked
+    ? ""
+    : '<button type="button" class="delete-btn" data-action="delete"' +
+      deleteDisabled +
+      '><i class="fa-solid fa-trash-can"></i> Xoá</button>';
+
   return (
     '<div class="user-card ' + st + '" data-uid="' + escapeAttr(u.id) + '">' +
       '<div class="user-main">' +
@@ -309,7 +335,7 @@ function cardHtml(u) {
       '<div class="u-controls">' +
         '<div class="ctrl">' +
           "<label>Vai trò</label>" +
-          '<select data-action="role"' + disabledAttrs + ">" + roleOptions + "</select>" +
+          '<select data-action="role"' + roleAttrs + ">" + roleOptions + "</select>" +
         "</div>" +
         '<div class="ctrl">' +
           "<label>Cơ sở</label>" +
@@ -317,13 +343,7 @@ function cardHtml(u) {
         "</div>" +
         approveBtn +
         rejectBtn +
-        '<button type="button" class="delete-btn" data-action="delete"' +
-          (locked
-            ? ' disabled title="Admin cứng — chỉ chính tài khoản này được chỉnh"'
-            : isSelf
-            ? ' disabled title="Không thể tự xoá"'
-            : "") +
-          '><i class="fa-solid fa-trash-can"></i> Xoá</button>' +
+        deleteBtn +
       "</div>" +
     "</div>"
   );
@@ -345,8 +365,25 @@ async function saveUser(uid, patch, successText) {
   const user = allUsers.find((u) => u.id === uid);
   if (!user) return;
 
+  if (isHardAdmin(user) && "role" in patch && patch.role !== "admin") {
+    showToast("Vai trò của admin tối cao luôn là Admin — chỉ đổi được cơ sở.", true);
+    render();
+    return;
+  }
+
+  if (
+    user.role === "admin" &&
+    !isHardAdminSelf() &&
+    "role" in patch &&
+    patch.role !== "admin"
+  ) {
+    showToast("Chỉ admin tối cao mới được đổi vai trò của admin khác.", true);
+    render();
+    return;
+  }
+
   if (isLockedHardAdmin(user)) {
-    showToast("Không thể chỉnh sửa admin cứng (" + HARD_ADMIN_EMAIL + ").", true);
+    showToast("Không thể chỉnh sửa admin tối cao (" + HARD_ADMIN_EMAIL + ").", true);
     render();
     return;
   }
@@ -377,8 +414,19 @@ async function saveUser(uid, patch, successText) {
 async function removeUser(uid) {
   const user = allUsers.find((u) => u.id === uid);
 
+  if (uid === profile.id) {
+    showToast("Không thể xoá hồ sơ của chính mình.", true);
+    return;
+  }
+
   if (isLockedHardAdmin(user)) {
-    showToast("Không thể xoá admin cứng (" + HARD_ADMIN_EMAIL + ").", true);
+    showToast("Không thể xoá admin tối cao (" + HARD_ADMIN_EMAIL + ").", true);
+    render();
+    return;
+  }
+
+  if (user.role === "admin" && !isHardAdminSelf()) {
+    showToast("Chỉ admin tối cao mới được xoá admin khác.", true);
     render();
     return;
   }

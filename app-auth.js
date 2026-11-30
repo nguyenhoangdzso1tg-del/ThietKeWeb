@@ -11,6 +11,7 @@ import {
   doc,
   getDoc,
   setDoc,
+  updateDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
@@ -19,6 +20,15 @@ export const ROLE_LABEL = {
   manager: "Quản lí",
   user: "Người dùng"
 };
+
+/* Admin cứng: gmail này luôn là Admin, chỉ được tự đổi cơ sở */
+export const HARD_ADMIN_EMAIL = "nguyenhoangdzso1tg@gmail.com";
+
+export function isHardAdminProfile(p) {
+  return (
+    String((p && p.email) || "").trim().toLowerCase() === HARD_ADMIN_EMAIL
+  );
+}
 
 export const DEFAULT_AVATAR =
   "data:image/svg+xml;charset=UTF-8," +
@@ -75,13 +85,32 @@ export function isAdmin(profile) {
 }
 
 /* ---------- Đọc / tạo hồ sơ users/{uid} ---------- */
+/* Tự khôi phục admin cứng nếu trước đó bị tự hạ quyền thành Quản lí */
+async function healHardAdmin(ref, data) {
+  if (
+    isHardAdminProfile(data) &&
+    (data.role !== "admin" || data.approved !== true || data.rejected === true)
+  ) {
+    await updateDoc(ref, {
+      role: "admin",
+      approved: true,
+      rejected: false,
+      updatedAt: serverTimestamp()
+    });
+    data.role = "admin";
+    data.approved = true;
+    data.rejected = false;
+  }
+  return data;
+}
+
 export async function loadProfile(user, options = {}) {
   const create = options.create !== false;
   const ref = doc(db, "users", user.uid);
   const snap = await getDoc(ref);
 
   if (snap.exists()) {
-    return { id: user.uid, ...snap.data() };
+    return healHardAdmin(ref, { id: user.uid, ...snap.data() });
   }
 
   if (!create) return null;
@@ -105,7 +134,10 @@ export async function loadProfile(user, options = {}) {
 
   // Đọc lại để lấy serverTimestamp đã ghi
   const again = await getDoc(ref);
-  return { id: user.uid, ...(again.exists() ? again.data() : data) };
+  return healHardAdmin(ref, {
+    id: user.uid,
+    ...(again.exists() ? again.data() : data)
+  });
 }
 
 /* ---------- Chờ Firebase Auth khởi tạo (1 lần / trang) ---------- */

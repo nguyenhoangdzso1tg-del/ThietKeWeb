@@ -66,11 +66,17 @@ service cloud.firestore {
         && request.resource.data.rejected == false
         && request.resource.data.coso == '';
 
-      // Admin cứng không bị bất kỳ admin nào khác chỉnh sửa/khoá/xoá.
-      // Admin khác sửa mọi trường; người dùng chỉ sửa tên/avatar/giao diện của chính mình.
+      // Admin cứng khóa cứng; admin thường không hạ/xoá admin khác.
+      // Người dùng chỉ sửa tên/avatar/giao diện của chính mình.
       allow update: if isHardAdminDoc()
-        ? isHardAdminSelf()
-        : (isAdmin()
+        ? (isHardAdminSelf()
+            && request.resource.data.role == 'admin'
+            && request.resource.data.approved == true
+            && request.resource.data.rejected != true)
+        : ((isAdmin()
+              && (resource.data.role != 'admin'
+                  || isHardAdminSelf()
+                  || request.resource.data.role == 'admin'))
             || (isSelf()
                 && request.resource.data.role == resource.data.role
                 && request.resource.data.approved == resource.data.approved
@@ -79,7 +85,12 @@ service cloud.firestore {
                 && request.resource.data.email == resource.data.email
                 && request.resource.data.createdAt == resource.data.createdAt));
 
-      allow delete: if isHardAdminDoc() ? isHardAdminSelf() : isAdmin();
+      // Không ai tự xoá chính mình; admin thường không xoá admin khác.
+      allow delete: if isHardAdminDoc()
+        ? (isHardAdminSelf() && request.auth.uid != uid)
+        : (isAdmin()
+            && request.auth.uid != uid
+            && (resource.data.role != 'admin' || isHardAdminSelf()));
     }
 
     /* ---------- Siêu dữ liệu (cây Khoa → Khóa → Lớp) ---------- */
