@@ -3,20 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Đăng nhập hệ thống</title>
+<title>Đăng nhập — Quản lý vi phạm</title>
+<link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="login.css">
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#1e40af">
+<meta name="theme-color" content="#2563eb">
 <script src="theme-init.js"></script>
+  <script src="icons.js"></script>
   <script src="ui.js"></script>
 </head>
 
 <body>
 
 <button type="button" class="theme-toggle" id="themeToggle" aria-label="Đổi giao diện sáng / tối" title="Đổi giao diện sáng / tối">
-  <i class="fa-solid fa-moon"></i>
+  <svg class="icon icon-moon" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M223.5 32C100 32 0 132.3 0 256S100 480 223.5 480c60.6 0 115.5-24.2 155.8-63.4c5-4.9 6.3-12.5 3.1-18.7s-10.1-9.7-17-8.5c-9.8 1.7-19.8 2.6-30.1 2.6c-96.9 0-175.5-78.8-175.5-176c0-65.8 36-123.1 89.3-153.3c6.1-3.5 9.2-10.5 7.7-17.3s-7.3-11.9-14.3-12.5c-6.3-.5-12.6-.8-19-.8z"/></svg>
 </button>
 
 <div class="auth-shell">
@@ -26,8 +27,7 @@
       <img src="icon-192.png" alt="Biểu tượng hệ thống">
     </div>
 
-    <h1>Hệ thống quản lý vi phạm</h1>
-    <p class="org-name">THUD3 · 9+K5</p>
+    <h1>Quản lý vi phạm</h1>
 
     <!-- ===== CHƯA ĐĂNG NHẬP ===== -->
     <div id="loginView">
@@ -57,17 +57,17 @@
       <h2 id="pendingName">…</h2>
       <p id="pendingEmail">…</p>
       <div id="pendingStatus" class="status-pill pending">
-        <i class="fa-solid fa-hourglass-half"></i> Chờ admin duyệt
+        <svg class="icon icon-hourglass-half" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M32 0C14.3 0 0 14.3 0 32S14.3 64 32 64V75c0 42.4 16.9 83.1 46.9 113.1L146.7 256 78.9 323.9C48.9 353.9 32 394.6 32 437v11c-17.7 0-32 14.3-32 32s14.3 32 32 32H64 320h32c17.7 0 32-14.3 32-32s-14.3-32-32-32V437c0-42.4-16.9-83.1-46.9-113.1L237.3 256l67.9-67.9c30-30 46.9-70.7 46.9-113.1V64c17.7 0 32-14.3 32-32s-14.3-32-32-32H320 64 32zM96 75V64H288V75c0 19-5.6 37.4-16 53H112c-10.3-15.6-16-34-16-53zm16 309c3.5-5.3 7.6-10.3 12.1-14.9L192 301.3l67.9 67.9c4.6 4.6 8.6 9.6 12.1 14.9H112z"/></svg> Chờ admin duyệt
       </div>
       <p id="pendingMsg" class="note">
         Bạn đã đăng nhập thành công. Vui lòng chờ admin duyệt tài khoản và gán cơ sở.
       </p>
       <div class="row">
         <button type="button" id="refreshBtn">
-          <i class="fa-solid fa-rotate"></i> Kiểm tra lại
+          <svg class="icon icon-rotate" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M142.9 142.9c62.2-62.2 162.7-62.5 225.3-1L327 183c-6.9 6.9-8.9 17.2-5.2 26.2s12.5 14.8 22.2 14.8H463.5c0 0 0 0 0 0H472c13.3 0 24-10.7 24-24V72c0-9.7-5.8-18.5-14.8-22.2s-19.3-1.7-26.2 5.2L413.4 96.6c-87.6-86.5-228.7-86.2-315.8 1C73.2 122 55.6 150.7 44.8 181.4c-5.9 16.7 2.9 34.9 19.5 40.8s34.9-2.9 40.8-19.5c7.7-21.8 20.2-42.3 37.8-59.8zM16 312v7.6 .7V440c0 9.7 5.8 18.5 14.8 22.2s19.3 1.7 26.2-5.2l41.6-41.6c87.6 86.5 228.7 86.2 315.8-1c24.4-24.4 42.1-53.1 52.9-83.7c5.9-16.7-2.9-34.9-19.5-40.8s-34.9 2.9-40.8 19.5c-7.7 21.8-20.2 42.3-37.8 59.8c-62.2 62.2-162.7 62.5-225.3 1L185 329c6.9-6.9 8.9-17.2 5.2-26.2s-12.5-14.8-22.2-14.8H48.4h-.7H40c-13.3 0-24 10.7-24 24z"/></svg> Kiểm tra lại
         </button>
         <button type="button" id="logoutBtn" class="ghost">
-          <i class="fa-solid fa-right-from-bracket"></i> Đăng xuất
+          <svg class="icon icon-right-from-bracket" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M377.9 105.9L500.7 228.7c7.2 7.2 11.3 17.1 11.3 27.3s-4.1 20.1-11.3 27.3L377.9 406.1c-6.4 6.4-15 9.9-24 9.9c-18.7 0-33.9-15.2-33.9-33.9l0-62.1-128 0c-17.7 0-32-14.3-32-32l0-64c0-17.7 14.3-32 32-32l128 0 0-62.1c0-18.7 15.2-33.9 33.9-33.9c9 0 17.6 3.6 24 9.9zM160 96L96 96c-17.7 0-32 14.3-32 32l0 256c0 17.7 14.3 32 32 32l64 0c17.7 0 32 14.3 32 32s-14.3 32-32 32l-64 0c-53 0-96-43-96-96L0 128C0 75 43 32 96 32l64 0c17.7 0 32 14.3 32 32s-14.3 32-32 32z"/></svg> Đăng xuất
         </button>
       </div>
     </div>
@@ -81,11 +81,7 @@
 <script type="module" src="auth.js"></script>
 
 <!-- PWA: đăng ký service worker (cài app / mở nhanh) -->
-<script>
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('service-worker.js').catch(function () {});
-}
-</script>
+<script src="sw-register.js" defer></script>
 
 </body>
 </html>

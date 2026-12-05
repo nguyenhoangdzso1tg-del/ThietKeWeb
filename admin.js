@@ -169,7 +169,7 @@ async function loadUsers() {
   if (loading) return;
   loading = true;
   refreshBtn.disabled = true;
-  refreshBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang tải...';
+  refreshBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Đang tải...';
 
   try {
     const snap = await getDocs(collection(db, "users"));
@@ -196,7 +196,7 @@ async function loadUsers() {
   } finally {
     loading = false;
     refreshBtn.disabled = false;
-    refreshBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> Tải lại';
+    refreshBtn.innerHTML = window.appIcon("rotate") + " Tải lại";
   }
 }
 
@@ -247,7 +247,7 @@ function render() {
 
   if (!filtered.length) {
     listEl.innerHTML =
-      '<div class="empty"><i class="fa-solid fa-user-slash" style="font-size:26px;display:block;margin-bottom:10px;opacity:.5"></i>' +
+      '<div class="empty"><span class="empty-icon" aria-hidden="true">' + window.appIcon("user-slash") + "</span>" +
       (allUsers.length
         ? "Không có người dùng nào khớp bộ lọc."
         : "Chưa có người dùng nào. Hãy đăng nhập bằng Google trên trang đăng nhập để tạo hồ sơ đầu tiên.") +
@@ -284,15 +284,24 @@ function cardHtml(u) {
     ? '<span class="tag locked">Admin</span>'
     : "";
 
-  const statusTag = isSelf
-    ? '<span class="tag self"><i class="fa-solid fa-user"></i> Bạn</span>'
+  const statusTag = isSelf || hard
+    ? ""
     : st === "approved"
-    ? '<span class="tag approved"><i class="fa-solid fa-circle-check"></i> Đã duyệt</span>'
+    ? '<span class="tag approved">' + window.appIcon("circle-check") + " Đã duyệt</span>"
     : st === "rejected"
-    ? '<span class="tag rejected"><i class="fa-solid fa-circle-xmark"></i> Bị từ chối</span>'
-    : '<span class="tag pending"><i class="fa-solid fa-hourglass-half"></i> Chờ duyệt</span>';
+    ? '<span class="tag rejected">' + window.appIcon("circle-xmark") + " Bị từ chối</span>"
+    : '<span class="tag pending">' + window.appIcon("hourglass-half") + " Chờ duyệt</span>";
+  const selfTag = isSelf && !hard
+    ? '<span class="tag self">' + window.appIcon("user") + " Bạn</span>"
+    : "";
 
-  const roleOptions = ["user", "manager", "admin"]
+  // Chỉ admin tối cao mới được chọn vai trò Admin trong giao diện.
+  const roleChoices =
+    isHardAdminSelf() || role === "admin"
+      ? ["user", "manager", "admin"]
+      : ["user", "manager"];
+
+  const roleOptions = roleChoices
     .map(
       (r) =>
         '<option value="' +
@@ -305,11 +314,10 @@ function cardHtml(u) {
     )
     .join("");
 
-  const cosoOptions = [
-    { value: "", label: "— Chưa gán —" },
-    { value: "Chu Văn An", label: "Chu Văn An" },
-    { value: "Mạc Cửu", label: "Mạc Cửu" }
-  ]
+  const cfg = window.APP_CONFIG || {};
+  const cosoNames = cfg.COSO_NAMES || ["Chu Văn An", "Mạc Cửu"];
+  const cosoOptions = [{ value: "", label: "— Chưa gán —" }]
+    .concat(cosoNames.map((name) => ({ value: name, label: name })))
     .map(
       (c) =>
         '<option value="' +
@@ -327,7 +335,7 @@ function cardHtml(u) {
       ? ""
       : '<button type="button" class="approve-btn" data-action="approve"' +
         disabledAttrs +
-        '><i class="fa-solid fa-check"></i> Duyệt</button>';
+        '>' + window.appIcon("check") + " Duyệt</button>";
 
   // Ẩn hẳn Thu hồi/Xoá với chính mình, admin tối cao và admin cùng cấp.
   // Chỉ hiện với người ở dưới cấp (manager/user), hoặc khi admin tối cao quản lí.
@@ -335,13 +343,13 @@ function cardHtml(u) {
 
   const rejectBtn =
     st === "approved" && !isSelf && !hidePeerActions
-      ? '<button type="button" class="reject-btn" data-action="reject"><i class="fa-solid fa-lock"></i> Thu hồi</button>'
+      ? '<button type="button" class="reject-btn" data-action="reject">' + window.appIcon("lock") + " Thu hồi</button>"
       : "";
 
   const deleteBtn =
     isSelf || hidePeerActions
       ? ""
-      : '<button type="button" class="delete-btn" data-action="delete"><i class="fa-solid fa-trash-can"></i> Xoá</button>';
+      : '<button type="button" class="delete-btn" data-action="delete">' + window.appIcon("trash-can") + " Xoá</button>";
 
   return (
     '<div class="user-card ' + st + '" data-uid="' + escapeAttr(u.id) + '">' +
@@ -349,9 +357,8 @@ function cardHtml(u) {
         '<img class="u-avatar" src="' + escapeAttr(u.photoURL || DEFAULT_AVATAR) + '" alt="Avatar">' +
         '<div class="u-info">' +
           '<div class="u-name">' +
-            escapeHtml(u.displayName || "Người dùng") +
-            statusTag +
-            lockedTag +
+            '<div class="u-tags">' + statusTag + selfTag + lockedTag + '</div>' +
+            '<div class="u-display-name">' + escapeHtml(u.displayName || "Người dùng") + '</div>' +
           "</div>" +
           '<div class="u-email">' + escapeHtml(u.email || "(không có email)") + "</div>" +
           '<div class="u-meta">Tạo lúc: ' + escapeHtml(formatTime(u.createdAt)) +

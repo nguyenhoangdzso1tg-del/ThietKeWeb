@@ -1,0 +1,171 @@
+/* =========================================================
+   TRANG NHẬP VI PHẠM — style riêng (tách khỏi index.html)
+   ========================================================= */
+
+/* ===== CHIP LỖI VI PHẠM: dễ bấm trên điện thoại ===== */
+.vp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--theme-border);
+  border-radius: 999px;
+  background: var(--theme-card);
+  color: var(--theme-muted);
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+  transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease;
+}
+.vp-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.vp-chip.selected {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, .25);
+}
+.vp-chip:active { transform: scale(.97); }
+.vp-chip:focus-within { outline: 3px solid color-mix(in srgb, var(--primary) 70%, white); outline-offset: 2px; }
+
+/* ===== NÚT CÚP XẾP HẠNG ===== */
+.cup-btn {
+  position: fixed;
+  z-index: 60;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.18s ease;
+}
+.cup-btn:hover { transform: scale(1.08); }
+.cup-btn:active { transform: scale(0.94); }
+.cup-icon {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+/* ===== NÚT TRÒN: ĐỔI NGƯỜI NHẬP + QUẢN LÍ SV (giống cúp xếp hạng) ===== */
+.icon-btn {
+  position: fixed;
+  z-index: 60;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease;
+  font-size: 15px;
+}
+/* Đổi ảnh đại diện — nút hồ sơ */
+#doorBtn {
+  background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 60%, var(--primary-dark) 100%);
+  overflow: hidden;
+}
+#doorBtn img { display: block; }
+/* ===== ĐIỆN THOẠI: nút 3 gạch ☰ góc phải, bấm mới hiện 3 icon ===== */
+@media (max-width: 767.98px) {
+  /* che 3 icon, chỉ hiện khi mở menu */
+  #doorBtn, #svBtn, #cupBtn {
+    display: none;
+    top: 50px;
+    right: 10px;
+  }
+  /* nút 3 gạch (chỉ điện thoại) */
+  #menuBtn {
+    display: flex;
+    position: fixed;
+    top: 6px;
+    right: 10px;
+    z-index: 70;
+    width: 36px;
+    height: 36px;
+    border-radius: 9999px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    cursor: pointer;
+    color: #fff;
+    background: linear-gradient(135deg, #9ca3af 0%, #6b7280 60%, #4b5563 100%);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    font-size: 14px;
+  }
+  /* mở menu: 3 icon xếp dọc dưới nút ☰ */
+  body.mobile-nav-open #doorBtn { display: flex; }
+  body.mobile-nav-open #svBtn   { display: flex; top: 94px; }
+  body.mobile-nav-open #cupBtn  { display: flex; top: 138px; }
+}
+/* Máy tính: 3 nút tròn dưới cùng sidebar (Cửa | Quản lí SV | Cúp) */
+@media (min-width: 768px) {
+  #menuBtn { display: none; }
+  .cup-btn {
+    top: auto;
+    right: auto;
+    left: 140px;
+    bottom: 14px;
+    transform: translateX(-50%);
+  }
+  .cup-btn:hover { transform: translateX(-50%) scale(1.08); }
+  .cup-btn:active { transform: translateX(-50%) scale(0.94); }
+  #doorBtn, #svBtn {
+    top: auto;
+    right: auto;
+    bottom: 14px;
+    transform: translateX(-50%);
+  }
+  #doorBtn { left: 44px; }  /* ngoài cùng bên trái */
+  #svBtn   { left: 92px; }  /* bên trái nút cúp */
+  #doorBtn:hover, #svBtn:hover { transform: translateX(-50%) scale(1.08); }
+  #doorBtn:active, #svBtn:active { transform: translateX(-50%) scale(0.94); }
+}
+.rank-tab {
+  flex: 1;
+  padding: 6px 0;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid var(--theme-border);
+  color: var(--theme-muted);
+  background: var(--theme-card);
+  cursor: pointer;
+}
+.rank-tab.active { background: var(--login-bg-2); border-color: var(--login-bg-2); color: var(--primary-ink); }
+
+.rank-badge {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.rank-medal {
+  width: 64px;
+  height: 64px;
+  filter: drop-shadow(0 2px 3px rgba(15, 23, 42, .25));
+}
+.rank-number {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--theme-border);
+  border-radius: 50%;
+  background: var(--theme-bg);
+  color: var(--theme-muted);
+  font-size: 16px;
+  font-weight: 700;
+}

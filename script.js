@@ -13,7 +13,9 @@ import {
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
 /* ===== XÁC THỰC & QUYỀN ===== */
-const profile = await requireApproved();
+const profile = await requireApproved({
+  requireRole: ["admin", "manager"]
+});
 if (!profile) {
   // requireApproved đã chuyển trang hoặc hiện thông báo — dừng module tại đây
   await new Promise(() => {});
@@ -26,15 +28,16 @@ function notify(message, type) {
 }
 
 /* ===== CƠ SỞ (Chu Văn An / Mạc Cửu) ===== */
-const COSO_CVA = "Chu Văn An";
-const COSO_MC = "Mạc Cửu";
+const CFG = window.APP_CONFIG || {};
+const COSO_CVA = CFG.COSO_CVA || "Chu Văn An";
+const COSO_MC = CFG.COSO_MC || "Mạc Cửu";
 const COSO = profile.coso || localStorage.getItem("coso") || "";
 if (!COSO) window.location.href = "login.html";
 
 const cosoLineEl = document.getElementById("cosoLine");
 if (cosoLineEl) cosoLineEl.textContent = "Cơ sở: " + COSO;
 
-/* ===== CACHE DỮ LIỆU THEO NGÀY (tránh đọc lại Firestore khi bấm qua lại) ===== */
+/* ===== CACHE DỮ LIỆU NGÀY CŨ (tránh đọc lại Firestore khi bấm qua lại) ===== */
 const DAY_CACHE_PREFIX = "vp_day_v1_";
 const DAY_CACHE_TTL = 10 * 60 * 1000; // 10 phút
 const dateMemory = new Map();
@@ -45,6 +48,22 @@ function dayKey(d) {
     String(d.month).padStart(2, "0") + "-" +
     String(d.day).padStart(2, "0")
   );
+}
+
+function localDateKey(date) {
+  return (
+    date.getFullYear() + "-" +
+    String(date.getMonth() + 1).padStart(2, "0") + "-" +
+    String(date.getDate()).padStart(2, "0")
+  );
+}
+
+function isRecentDate(dateStr) {
+  const now = new Date();
+  const todayStr = localDateKey(now);
+  const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+  const cutoffStr = localDateKey(cutoff);
+  return dateStr >= cutoffStr && dateStr <= todayStr;
 }
 
 function dayCacheKey(dateStr) {
@@ -59,9 +78,9 @@ function readDayCache(key) {
   }
 }
 
-function writeDayCache(key, list) {
+function writeDayCache(key, list, at = Date.now()) {
   try {
-    localStorage.setItem(key, JSON.stringify({ at: Date.now(), list }));
+    localStorage.setItem(key, JSON.stringify({ at, list }));
   } catch {
     /* localStorage đầy: vẫn dùng cache trong RAM */
   }
@@ -74,18 +93,20 @@ function isFreshDay(entry) {
 async function fetchViolationsForDate(d, { force = false } = {}) {
   const dateStr = dayKey(d);
   const memKey = COSO + "|" + dateStr;
-
-  if (!force && dateMemory.has(memKey)) {
-    return dateMemory.get(memKey);
-  }
-
+  const isRecent = isRecentDate(dateStr);
   const key = dayCacheKey(dateStr);
 
-  if (!force) {
+  if (!force && !isRecent) {
+    const memoryEntry = dateMemory.get(memKey);
+    if (isFreshDay(memoryEntry) && Array.isArray(memoryEntry.list)) {
+      return { list: memoryEntry.list, fromCache: true };
+    }
+    dateMemory.delete(memKey);
+
     const cached = readDayCache(key);
     if (isFreshDay(cached) && Array.isArray(cached.list)) {
-      dateMemory.set(memKey, cached.list);
-      return cached.list;
+      dateMemory.set(memKey, cached);
+      return { list: cached.list, fromCache: true };
     }
   }
 
@@ -120,10 +141,12 @@ async function fetchViolationsForDate(d, { force = false } = {}) {
     lastDoc = snap.docs[snap.docs.length - 1];
   }
 
-  dateMemory.set(memKey, result);
-  writeDayCache(key, result);
+  const loadedAt = Date.now();
+  const entry = { at: loadedAt, list: result };
+  dateMemory.set(memKey, entry);
+  writeDayCache(key, result, loadedAt);
 
-  return result;
+  return { list: result, fromCache: false };
 }
 
 async function mapLimit(items, concurrency, fn) {
@@ -146,16 +169,34 @@ async function mapLimit(items, concurrency, fn) {
 }
 
 async function getSelectedViolations({ force = false } = {}) {
-  if (selectedDates.length === 0) return [];
+  if (selectedDates.length === 0) {
+    return { list: [], usedCache: false };
+  }
 
-  // Chỉ tải ngày CHƯA có trong cache; ngày đã tải thì dùng lại.
-  const lists = await mapLimit(
+  // Ngày gần luôn truy vấn mới; ngày cũ dùng cache còn hạn, trừ khi force.
+  const results = await mapLimit(
     selectedDates,
     5,
     (d) => fetchViolationsForDate(d, { force })
   );
 
-  return lists.flat();
+  return {
+    list: results.flatMap((result) => result.list),
+    usedCache: results.some((result) => result.fromCache)
+  };
+}
+
+function updateDataLoadedAt(elementId, usedCache) {
+  const element = document.getElementById(elementId);
+  if (!element) return;
+
+  const now = new Date();
+  const time = [now.getHours(), now.getMinutes(), now.getSeconds()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+  element.textContent =
+    "Dữ liệu tải lúc " + time +
+    (usedCache ? " (có ngày dùng dữ liệu đã lưu)" : "");
 }
 
 
@@ -238,9 +279,10 @@ function refreshDayBadges() {
       String(cell.dataset.day).padStart(2, "0");
 
     const cached = readDayCache(dayCacheKey(dateStr));
+    const memoryEntry = dateMemory.get(COSO + "|" + dateStr);
     const list = (cached && Array.isArray(cached.list))
       ? cached.list
-      : (dateMemory.get(COSO + "|" + dateStr) || []);
+      : (memoryEntry && Array.isArray(memoryEntry.list) ? memoryEntry.list : []);
     const count = list.length;
     if (!count) return;
 
@@ -349,17 +391,36 @@ function escapeHtml(s) {
 }
 
 /* Gắn data-label từ <thead> để CSS biến mỗi dòng thành thẻ trên điện thoại.
-   Các cột lỗi = 0 được gắn .viol-zero để ẩn, chỉ hiện lỗi có phát sinh. */
+   Cột lỗi = 0 vẫn giữ số "0" trong DOM để Excel cộng được, nhưng hiển thị "–". */
 function decorateViolationRow(tr, tableId, firstViolationIndex) {
   const table = document.getElementById(tableId);
   if (!table) return;
   const heads = Array.from(table.querySelectorAll("thead th")).map(th => th.textContent.trim());
   Array.from(tr.children).forEach((td, i) => {
     td.dataset.label = heads[i] || "";
+
     if (i >= firstViolationIndex && i <= firstViolationIndex + 8) {
       const n = Number(td.textContent.trim()) || 0;
       td.classList.add(n > 0 ? "viol-badge" : "viol-zero");
+      td.textContent = "";
+      const chip = document.createElement("span");
+      chip.className = n > 0
+        ? "u-chip " + (n >= 3 ? "bad" : "warn")
+        : "u-chip viol-zero-chip";
+      chip.textContent = String(n);
+      chip.title = n > 0 ? (n + " lỗi") : "Không có lỗi";
+      td.appendChild(chip);
+      return;
     }
+
+    if (!td.textContent.trim()) {
+      td.classList.add("is-empty");
+      return;
+    }
+    const span = document.createElement("span");
+    span.className = "cell-value";
+    while (td.firstChild) span.appendChild(td.firstChild);
+    td.appendChild(span);
   });
 }
 
@@ -410,14 +471,16 @@ async function loadMultiDays({ force = false } = {}) {
   if (selectedDates.length === 0) {
     document.getElementById("calendarViolationList").innerHTML = "";
     document.getElementById("totalCount").innerText = "";
+    updateDataLoadedAt("dataLoadedAt", false);
     return;
   }
 
   try {
-    // Chỉ tải ngày chưa có cache; ngày đã tải dùng lại (không tốn lượt đọc)
-    const allData = await getSelectedViolations({ force });
+    // Ngày gần tải mới; ngày cũ dùng cache trong TTL nếu có.
+    const { list: allData, usedCache } = await getSelectedViolations({ force });
     const grouped = groupViolations(allData);
     renderTable(grouped);
+    updateDataLoadedAt("dataLoadedAt", usedCache);
     refreshDayBadges();
   } catch (e) {
     console.error(e);
@@ -664,10 +727,11 @@ document.getElementById("mergeBtn").addEventListener("click", async () => {
   }
 
   try {
-    // Dùng lại cache của bảng chi tiết — không query lại Firebase
-    const allData = await getSelectedViolations();
+    // Ngày gần luôn tải mới; chỉ ngày cũ còn TTL mới dùng lại cache.
+    const { list: allData, usedCache } = await getSelectedViolations();
     const merged = groupMultiDays(allData);
     renderMergeTable(merged);
+    updateDataLoadedAt("mergeDataLoadedAt", usedCache);
   } catch (e) {
     console.error(e);
     notify(

@@ -11,6 +11,7 @@ import {
   loadProfile,
   applyTheme,
   getTheme,
+  cacheProfile,
   DEFAULT_AVATAR,
   logout
 } from "./app-auth.js";
@@ -80,6 +81,12 @@ function setMsg(text, type) {
   msg.innerHTML = text || "";
 }
 
+// Thông báo lỗi lấy từ exception: luôn dùng textContent để không chèn HTML.
+function setMsgPlain(text, type) {
+  msg.className = "msg" + (type ? " " + type : "");
+  msg.textContent = String(text || "");
+}
+
 /* ---------- Hiện giao diện ---------- */
 function showLogin() {
   loginView.classList.remove("hidden");
@@ -99,9 +106,10 @@ function showPending(profile) {
 
   const rejected = profile.rejected === true;
   pendingStatus.className = "status-pill " + (rejected ? "rejected" : "pending");
-  pendingStatus.innerHTML = rejected
-    ? '<i class="fa-solid fa-circle-xmark"></i> Tài khoản bị từ chối'
-    : '<i class="fa-solid fa-hourglass-half"></i> Chờ admin duyệt';
+  pendingStatus.innerHTML =
+    window.appIcon(rejected ? "circle-xmark" : "hourglass-half") +
+    " " +
+    (rejected ? "Tài khoản bị từ chối" : "Chờ admin duyệt");
 
   pendingMsg.innerHTML = rejected
     ? "Tài khoản của bạn đã bị từ chối. Vui lòng liên hệ admin để được mở lại."
@@ -127,7 +135,7 @@ async function routeUser(user, forceRefresh) {
     const profile = await loadProfile(user, { create: true });
 
     if (profile && profile.approved === true && profile.rejected !== true) {
-      localStorage.setItem("vp_profile", JSON.stringify(profile));
+      cacheProfile(profile);
       if (profile.theme) applyTheme(profile.theme);
       window.location.replace(safeNext());
       return;
@@ -136,10 +144,9 @@ async function routeUser(user, forceRefresh) {
     showPending(profile || {});
   } catch (e) {
     console.error(e);
-    setMsg(
-      "Không đọc được hồ sơ người dùng. Kiểm tra kết nối mạng và quyền Firestore.<br><code>" +
-        (e.message || e) +
-        "</code>",
+    setMsgPlain(
+      "Không đọc được hồ sơ người dùng. Kiểm tra kết nối mạng và quyền Firestore. " +
+        (e && e.code ? "(" + e.code + ")" : ""),
       "error"
     );
   } finally {
@@ -158,7 +165,7 @@ googleBtn.addEventListener("click", async () => {
   googleBtn.disabled = true;
   const old = googleBtn.innerHTML;
   googleBtn.innerHTML =
-    '<i class="fa-solid fa-spinner fa-spin"></i> Đang mở Google...';
+    '<span class="spinner" aria-hidden="true"></span> Đang mở Google...';
 
   try {
     const result = await signInWithPopup(auth, googleProvider);
@@ -194,7 +201,7 @@ googleBtn.addEventListener("click", async () => {
         "error"
       );
     } else {
-      setMsg("Đăng nhập thất bại: " + (e.message || code || e), "error");
+      setMsgPlain("Đăng nhập thất bại: " + (code || "không rõ mã lỗi") + ".", "error");
     }
   } finally {
     googleBtn.disabled = false;
@@ -206,7 +213,7 @@ googleBtn.addEventListener("click", async () => {
 refreshBtn.addEventListener("click", async () => {
   refreshBtn.disabled = true;
   const old = refreshBtn.innerHTML;
-  refreshBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang kiểm tra...';
+  refreshBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Đang kiểm tra...';
   try {
     const user = auth.currentUser;
     if (!user) {
@@ -234,9 +241,7 @@ onAuthStateChanged(auth, (user) => {
 /* ---------- Sáng / tối ---------- */
 function renderThemeIcon() {
   const dark = document.documentElement.getAttribute("data-theme") === "dark";
-  themeToggle.innerHTML = dark
-    ? '<i class="fa-solid fa-sun"></i>'
-    : '<i class="fa-solid fa-moon"></i>';
+  themeToggle.innerHTML = window.appIcon(dark ? "sun" : "moon");
 }
 
 themeToggle.addEventListener("click", () => {

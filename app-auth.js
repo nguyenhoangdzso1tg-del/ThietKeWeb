@@ -2,7 +2,12 @@
    APP AUTH — kiểm tra đăng nhập / quyền / hồ sơ người dùng
    Dùng chung cho mọi trang sau khi đăng nhập Google.
    ========================================================= */
-import { auth, db } from "./firebase.js";
+import {
+  auth,
+  db,
+  terminate,
+  clearIndexedDbPersistence
+} from "./firebase.js";
 import {
   onAuthStateChanged,
   signOut
@@ -60,9 +65,30 @@ export function getTheme() {
 }
 
 /* ---------- Cache hồ sơ (để hiện avatar/nút nhanh) ---------- */
+// Không lưu ảnh đại diện base64 trong localStorage: chỉ giữ URL từ xa.
+function profileForCache(profile) {
+  if (!profile) return profile;
+  const copy = { ...profile };
+  if (typeof copy.photoURL === "string" && copy.photoURL.startsWith("data:")) {
+    copy.photoURL = "";
+  }
+  return copy;
+}
+
 export function getCachedProfile() {
   try {
-    return JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    const raw = localStorage.getItem(CACHE_KEY);
+    const profile = raw ? JSON.parse(raw) : null;
+    if (
+      profile &&
+      typeof profile.photoURL === "string" &&
+      profile.photoURL.startsWith("data:")
+    ) {
+      const clean = profileForCache(profile);
+      localStorage.setItem(CACHE_KEY, JSON.stringify(clean));
+      return clean;
+    }
+    return profile;
   } catch (e) {
     return null;
   }
@@ -70,8 +96,11 @@ export function getCachedProfile() {
 
 export function cacheProfile(profile) {
   try {
-    if (profile) localStorage.setItem(CACHE_KEY, JSON.stringify(profile));
-    else localStorage.removeItem(CACHE_KEY);
+    if (profile) {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(profileForCache(profile)));
+    } else {
+      localStorage.removeItem(CACHE_KEY);
+    }
   } catch (e) {}
 }
 
@@ -181,6 +210,7 @@ export function applyProfileToStorage(profile, user) {
     localStorage.setItem("nguoiNhap", name);
     localStorage.setItem("coso", (profile && profile.coso) || "");
     localStorage.setItem("role", (profile && profile.role) || "user");
+    localStorage.setItem("vp_email", (profile && profile.email) || "");
     if (user && user.uid) localStorage.setItem("vp_uid", user.uid);
   } catch (e) {}
 }
@@ -193,37 +223,53 @@ function showBlocking(message, options = {}) {
   if (!box) {
     box = document.createElement("div");
     box.id = "authBlockingOverlay";
-    box.style.cssText =
-      "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;" +
-      "background:rgba(15,23,42,.65);backdrop-filter:blur(4px);font-family:system-ui,Segoe UI,Roboto,sans-serif;";
+    box.className = "auth-blocking";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-label", "Không thể truy cập");
     document.body.appendChild(box);
   }
 
-  const dark = getTheme() === "dark";
-  const cardBg = dark ? "#1e293b" : "#fff";
-  const cardFg = dark ? "#e2e8f0" : "#1e293b";
-  const textFg = dark ? "#94a3b8" : "#475569";
-  const btnBg = dark ? "#334155" : "#f8fafc";
-  const btnFg = dark ? "#e2e8f0" : "#334155";
-  const btnBorder = dark ? "#475569" : "#cbd5e1";
+  // Dựng bằng DOM + class CSS (dùng token), không còn inline style hard-code.
+  box.textContent = "";
 
-  box.innerHTML =
-    '<div style="max-width:420px;width:100%;background:' + cardBg + ";color:" + cardFg + ';border-radius:16px;padding:26px 22px;' +
-    'box-shadow:0 20px 60px rgba(0,0,0,.35);text-align:center;">' +
-    '<div style="font-size:42px;margin-bottom:10px;">🔒</div>' +
-    '<h2 style="margin:0 0 10px;font-size:19px;">Không thể truy cập</h2>' +
-    '<p style="margin:0 0 18px;color:' + textFg + ';font-size:14px;line-height:1.55;">' +
-    message +
-    "</p>" +
-    '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
-    (options.showProfile !== false
-      ? '<a href="profile.html" style="padding:10px 16px;border-radius:9px;background:#2563eb;color:#fff;text-decoration:none;font-weight:600;font-size:14px;">Hồ sơ</a>'
-      : "") +
-    '<button id="authBlockingLogout" style="padding:10px 16px;border-radius:9px;border:1px solid ' + btnBorder + ";background:" + btnBg + ";color:" + btnFg + ';font-weight:600;font-size:14px;cursor:pointer;">Đăng xuất</button>' +
-    "</div></div>";
+  const card = document.createElement("div");
+  card.className = "auth-blocking-card";
 
-  const btn = document.getElementById("authBlockingLogout");
-  if (btn) btn.onclick = () => logout();
+  const icon = document.createElement("div");
+  icon.className = "auth-blocking-icon";
+  icon.textContent = "🔒";
+
+  const heading = document.createElement("h2");
+  heading.className = "auth-blocking-title";
+  heading.textContent = "Không thể truy cập";
+
+  const text = document.createElement("p");
+  text.className = "auth-blocking-text";
+  // message do chính code nội bộ tạo ra (có chứa <b>), giữ lại để hiển thị nhấn mạnh.
+  text.innerHTML = String(message || "");
+
+  const actions = document.createElement("div");
+  actions.className = "auth-blocking-actions";
+
+  if (options.showProfile !== false) {
+    const profileLink = document.createElement("a");
+    profileLink.href = "profile.html";
+    profileLink.className = "auth-blocking-btn is-primary";
+    profileLink.textContent = "Hồ sơ";
+    actions.appendChild(profileLink);
+  }
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "authBlockingLogout";
+  btn.className = "auth-blocking-btn";
+  btn.textContent = "Đăng xuất";
+  btn.onclick = () => logout();
+  actions.appendChild(btn);
+
+  card.append(icon, heading, text, actions);
+  box.appendChild(card);
 }
 
 /* ---------- Guard chính ---------- */
@@ -290,7 +336,8 @@ export async function requireApproved(options = {}) {
 
   if (requireCoso && !profile.coso) {
     showBlocking(
-      "Tài khoản đã được duyệt nhưng <b>chưa được gán cơ sở</b>. Vui lòng liên hệ admin để chọn cơ sở (Chu Văn An / Mạc Cửu)."
+      "Tài khoản đã được duyệt nhưng <b>chưa được gán cơ sở</b>. Vui lòng liên hệ admin để chọn cơ sở (" +
+      ((window.APP_CONFIG && window.APP_CONFIG.COSO_NAMES || []).join(" / ") || "Chu Văn An / Mạc Cửu") + ")."
     );
     return null;
   }
@@ -369,13 +416,38 @@ export async function logout() {
   } catch (e) {
     console.error(e);
   }
+
+  // Đóng Firestore trước, rồi mới xóa cache IndexedDB. Việc terminate có thể
+  // thất bại nếu tab khác đang mở; luôn tiếp tục dọn localStorage và chuyển trang.
   try {
-    localStorage.removeItem("nguoiNhap");
-    localStorage.removeItem("coso");
-    localStorage.removeItem("role");
-    localStorage.removeItem("vp_admin");
-    localStorage.removeItem("vp_profile");
-    localStorage.removeItem("diemDanhList");
+    await terminate(db);
+  } catch (e) {
+    console.warn("Không terminate được Firestore (tab khác đang mở?):", e);
+  }
+  try {
+    await clearIndexedDbPersistence(db);
+  } catch (e) {
+    console.warn("Không xóa được cache IndexedDB Firestore:", e);
+  }
+
+  try {
+    [
+      "nguoiNhap",
+      "coso",
+      "role",
+      "vp_admin",
+      "vp_profile",
+      "vp_email",
+      "vp_last_date",
+      "vp_last_buoi"
+    ].forEach((key) => localStorage.removeItem(key));
+
+    // Cache dữ liệu sinh viên / ngày.
+    Object.keys(localStorage).forEach((key) => {
+      if (key.startsWith("vp_student_") || key.startsWith("vp_day_")) {
+        localStorage.removeItem(key);
+      }
+    });
     // CỐ Ý GIỮ: violationList_<uid>, violationList (cũ), vp_uid
   } catch (e) {}
   window.location.replace("login.html");

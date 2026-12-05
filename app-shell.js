@@ -22,14 +22,18 @@
   }
 
   var items = [
-    { href: "index.html", icon: "fa-house", label: "Nhập" },
-    { href: "danhsach.html", icon: "fa-list", label: "Danh sách" },
-    { href: "calendar.html", icon: "fa-calendar-days", label: "Lịch" },
-    { href: "profile.html", icon: "fa-user", label: "Hồ sơ" }
+    { href: "index.html", icon: "house", label: "Nhập" },
+    { href: "danhsach.html", icon: "list", label: "Danh sách" }
   ];
 
+  if (profile && (profile.role === "admin" || profile.role === "manager")) {
+    items.push({ href: "calendar.html", icon: "calendar-days", label: "Lịch" });
+  }
+
+  items.push({ href: "profile.html", icon: "user", label: "Hồ sơ" });
+
   if (profile && profile.role === "admin") {
-    items.push({ href: "admin.html", icon: "fa-users-gear", label: "Quản trị" });
+    items.push({ href: "admin.html", icon: "users-gear", label: "Quản trị" });
   }
 
   var nav = document.createElement("nav");
@@ -43,9 +47,12 @@
     link.className = "app-nav-item" + (file === item.href ? " active" : "");
     if (file === item.href) link.setAttribute("aria-current", "page");
 
-    var icon = document.createElement("i");
-    icon.className = "fa-solid " + item.icon;
+    var icon = document.createElement("span");
+    icon.className = "app-nav-icon";
     icon.setAttribute("aria-hidden", "true");
+    if (typeof window.appIcon === "function") {
+      icon.innerHTML = window.appIcon(item.icon);
+    }
 
     var text = document.createElement("span");
     text.textContent = item.label;

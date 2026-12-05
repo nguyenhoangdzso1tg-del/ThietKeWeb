@@ -1,17 +1,23 @@
-import { db } from "./firebase.js";
-import { requireApproved, canManage, applyProfileUI } from "./app-auth.js";
+import { db, auth } from "./firebase.js";
+import {
+  requireApproved,
+  canManage,
+  isAdmin,
+  applyProfileUI
+} from "./app-auth.js";
 import { loadXlsx } from "./excel.js";
 import {
   collection,
   onSnapshot,
-  deleteDoc,
   doc,
+  getDoc,
   query,
   orderBy,
   limit,
   where,
   getDocs,
-  writeBatch
+  writeBatch,
+  serverTimestamp
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
 /* ===== XÁC THỰC & QUYỀN ===== */
@@ -22,8 +28,9 @@ if (!profile) {
 }
 
 /* ===== CƠ SỞ (Chu Văn An / Mạc Cửu) — mọi truy vấn đều lọc theo cơ sở ===== */
-const COSO_CVA = "Chu Văn An";
-const COSO_MC = "Mạc Cửu";
+const CFG = window.APP_CONFIG || {};
+const COSO_CVA = CFG.COSO_CVA || "Chu Văn An";
+const COSO_MC = CFG.COSO_MC || "Mạc Cửu";
 const COSO = profile.coso || localStorage.getItem("coso") || "";
 const canDelete = canManage(profile);
 
@@ -57,12 +64,54 @@ let isSelectMode = false;
 let selectedIds = new Set();
 let filteredCache = null; // dữ liệu đúng 1 ngày đã lọc (từ Firebase)
 
+/* Ẩn nút Thao tác khi không có thao tác nào khả dụng. */
+function updateActionMenu() {
+  const menu = document.getElementById("actionMenu");
+  if (!menu) return;
+  const list = menu.querySelector(".u-menu-list");
+  if (!list) return;
+  const anyVisible = Array.from(list.children).some(el =>
+    el.hidden !== true && window.getComputedStyle(el).display !== "none"
+  );
+  menu.style.display = anyVisible ? "" : "none";
+}
+
 /* ===== CHỈ ADMIN / QUẢN LÍ MỚI ĐƯỢC XÓA ===== */
 const btnTrash = document.getElementById("btnTrash");
 if (btnTrash) btnTrash.style.display = canDelete ? "inline-flex" : "none";
 
+const canDeleteMonth = isAdmin(profile);
+
+// Sao lưu bản ghi sang violationsTrash trước khi xóa bản gốc.
+function trashPayload(item, scope) {
+  const data = { ...item };
+  delete data.id;
+  return {
+    ...data,
+    originalId: item.id,
+    deletedAt: serverTimestamp(),
+    deletedBy: (auth.currentUser && auth.currentUser.uid) || profile.id || "",
+    deletedByEmail: (auth.currentUser && auth.currentUser.email) || profile.email || "",
+    deleteScope: scope
+  };
+}
+
 const monthDeleteWrap = document.getElementById("monthDeleteWrap");
-if (monthDeleteWrap) monthDeleteWrap.style.display = canDelete ? "inline-flex" : "none";
+if (monthDeleteWrap) {
+  monthDeleteWrap.style.display = canDeleteMonth ? "inline-flex" : "none";
+}
+
+// Người dùng thường: bỏ hẳn cột Xóa và mọi điều khiển chọn/xóa.
+if (!canDelete) {
+  const thDelete = document.getElementById("thDelete");
+  if (thDelete) thDelete.remove();
+  ["selectAllWrap", "btnConfirmDelete", "btnCancelSelect", "btnTrash"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = "none";
+  });
+}
+updateActionMenu();
+
 const q = query(
   collection(db, "violations"),
   where("coso", "==", COSO),
@@ -130,6 +179,10 @@ function attachDeleteEvents() {
       if (!item && filteredCache) {
         item = filteredCache.find(v => v.id === id);
       }
+      if (!item) {
+        notify("Không tìm thấy bản ghi để xóa. Vui lòng tải lại trang.");
+        return;
+      }
       lastDeleted = item;
 
       // Đánh dấu "đang chờ xóa" để snapshot không làm bản ghi nhảy lại
@@ -150,7 +203,17 @@ function attachDeleteEvents() {
 
       deleteTimeout = setTimeout(async () => {
         try {
-          await deleteDoc(doc(db, "violations", id));
+          if (!item) throw new Error("Không tìm thấy bản ghi để sao lưu.");
+          const batch = writeBatch(db);
+          batch.set(
+            doc(db, "violationsTrash", id),
+            trashPayload(item, "single")
+          );
+          batch.delete(doc(db, "violations", id));
+          await batch.commit();
+        } catch (e) {
+          console.error("Lỗi xóa vi phạm:", e);
+          notify("Xóa thất bại: " + (e.message || e), "error");
         } finally {
           pendingDeletedIds.delete(id);
           if (lastDeleted && lastDeleted.id === id) lastDeleted = null;
@@ -297,7 +360,7 @@ function renderTable(data) {
   refreshFilterHandlers();
 
   const filteredData = applyExtraFilters(data);
-  const colCount = 12; // bảng luôn có 12 cột (cột checkbox vẫn giữ chỗ dù ẩn)
+  const colCount = canDelete ? 12 : 11; // người dùng thường không có cột Xóa
 
   if (filteredData.length === 0) {
     tbody.innerHTML = `
@@ -352,20 +415,25 @@ function renderTable(data) {
       ["Khóa", v.khoaHoc],
       ["Khoa", v.khoa],
       ["Ngày", v.ngay],
-      ["Buổi", v.buoi],
+      ["Buổi", buoiLabel(v.buoi)],
       ["Vi phạm", v.vipham],
       ["Thời gian nhập", time],
       ["Người nhập", v.nguoiNhap || "—"]
     ].forEach(([label, value]) => {
       const td = document.createElement("td");
       td.dataset.label = label;
-      td.textContent = value == null ? "" : String(value);
+      const text = value == null ? "" : String(value);
+      if (!text) td.classList.add("is-empty");
+      const span = document.createElement("span");
+      span.className = "cell-value";
+      span.textContent = text;
+      td.appendChild(span);
       tr.appendChild(td);
     });
 
-    const deleteCell = document.createElement("td");
-    deleteCell.dataset.label = "";
     if (canDelete) {
+      const deleteCell = document.createElement("td");
+      deleteCell.dataset.label = "";
       const btn = document.createElement("button");
       btn.className = "btn-delete";
       btn.type = "button";
@@ -373,11 +441,8 @@ function renderTable(data) {
       btn.dataset.id = v.id;
       btn.setAttribute("aria-label", "Xóa vi phạm của " + (v.hoTen || "sinh viên"));
       deleteCell.appendChild(btn);
-    } else {
-      deleteCell.style.color = "#94a3b8";
-      deleteCell.textContent = "—";
+      tr.appendChild(deleteCell);
     }
-    tr.appendChild(deleteCell);
 
     tbody.appendChild(tr);
   });
@@ -543,12 +608,13 @@ if (perPageSelect) {
 
 /* ===== UNDO (giữ nguyên single delete) ===== */
 function showUndoToast() {
+  if (!canDelete) return; // người dùng thường không có nút xóa / hủy
   const toast = document.getElementById("undoToast");
   toast.style.display = "block";
 
   setTimeout(() => {
     toast.style.display = "none";
-  }, 5000);
+  }, 8000);
 }
 
 window.undoDelete = function () {
@@ -568,6 +634,9 @@ window.undoDelete = function () {
 
   document.getElementById("undoToast").style.display = "none";
 };
+
+const undoDeleteBtn = document.getElementById("undoDeleteBtn");
+if (undoDeleteBtn) undoDeleteBtn.addEventListener("click", window.undoDelete);
 
 /* ===== MULTI DELETE UI ===== */
 function enterSelectMode() {
@@ -661,6 +730,22 @@ document.getElementById("btnConfirmDelete").onclick = async () => {
   const idsToDelete = [...selectedIds];
   const delSet = new Set(idsToDelete);
 
+  // Lấy dữ liệu gốc để sao lưu sang violationsTrash.
+  const itemsToDelete = [];
+  for (const id of idsToDelete) {
+    let item = allData.find(v => v.id === id);
+    if (!item && filteredCache) item = filteredCache.find(v => v.id === id);
+    if (!item) {
+      try {
+        const snap = await getDoc(doc(db, "violations", id));
+        if (snap.exists()) item = { id: snap.id, ...snap.data() };
+      } catch (e) {
+        console.warn("Không đọc được bản ghi trước khi xóa:", id, e);
+      }
+    }
+    if (item) itemsToDelete.push(item);
+  }
+
   // Xóa tạm trên UI
   allData = allData.filter(v => !delSet.has(v.id));
   // Cập nhật filteredCache nếu đang lọc
@@ -673,11 +758,21 @@ document.getElementById("btnConfirmDelete").onclick = async () => {
   updateSelectedCount();
   renderTable(getCurrentDisplayData());
 
-  // Xóa thật trên Firebase
+  // Xóa thật trên Firebase: sao lưu + xóa trong cùng batch (200 bản ghi/lô).
   try {
-    await Promise.all(
-      idsToDelete.map(id => deleteDoc(doc(db, "violations", id)))
-    );
+    const BATCH = 200;
+    for (let i = 0; i < itemsToDelete.length; i += BATCH) {
+      const chunk = itemsToDelete.slice(i, i + BATCH);
+      const batch = writeBatch(db);
+      chunk.forEach(item => {
+        batch.set(
+          doc(db, "violationsTrash", item.id),
+          trashPayload(item, "selected")
+        );
+        batch.delete(doc(db, "violations", item.id));
+      });
+      await batch.commit();
+    }
   } catch (err) {
     console.error("Lỗi xóa nhiều:", err);
     notify("Có lỗi khi xóa một số bản ghi. Vui lòng tải lại trang.");
@@ -690,8 +785,8 @@ document.getElementById("btnConfirmDelete").onclick = async () => {
 };
 /* ===== XÓA TOÀN BỘ 1 THÁNG (chỉ Admin) ===== */
 document.getElementById("btnDeleteMonth").onclick = async () => {
-  if (!canDelete) {
-    notify("Bạn không có quyền xóa dữ liệu.");
+  if (!canDeleteMonth) {
+    notify("Chỉ admin được xóa toàn bộ dữ liệu một tháng.");
     return;
   }
   const m = document.getElementById("filterMonth").value;
@@ -715,31 +810,50 @@ document.getElementById("btnDeleteMonth").onclick = async () => {
       where("ngay", "<=", end)
     );
     const snap = await getDocs(qCount);
-    const ids = snap.docs.map(d => d.id);
+    const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-    if (ids.length === 0) {
+    if (items.length === 0) {
       notify("Tháng " + m + " chưa có vi phạm nào để xóa.");
       return;
     }
 
     if (!(await ask(
-      "Xóa TOÀN BỘ " + ids.length + " vi phạm tháng " + m + "?\n\nKhông hoàn tác được!",
+      "Xóa TOÀN BỘ " + items.length + " vi phạm tháng " + m + "?\n\n" +
+      "Dữ liệu sẽ được sao lưu vào violationsTrash và ghi auditLogs.",
       { title: "Xóa cả tháng", okText: "Xóa tất cả", danger: true }
     ))) return;
 
     const btn = document.getElementById("btnDeleteMonth");
     btn.disabled = true;
     try {
-      const BATCH = 400;
+      // Mỗi bản ghi = 2 thao tác (trash + xóa) + 1 audit/lô.
+      const BATCH = 150;
       let done = 0;
-      for (let i = 0; i < ids.length; i += BATCH) {
-        const chunk = ids.slice(i, i + BATCH);
+      for (let i = 0; i < items.length; i += BATCH) {
+        const chunk = items.slice(i, i + BATCH);
         const batch = writeBatch(db);
-        chunk.forEach(id => batch.delete(doc(db, "violations", id)));
+        chunk.forEach(item => {
+          batch.set(
+            doc(db, "violationsTrash", item.id),
+            trashPayload(item, "month")
+          );
+          batch.delete(doc(db, "violations", item.id));
+        });
+        batch.set(doc(collection(db, "auditLogs")), {
+          action: "deleteMonthViolations",
+          actorUid: (auth.currentUser && auth.currentUser.uid) || profile.id || "",
+          actorEmail: (auth.currentUser && auth.currentUser.email) || profile.email || "",
+          coso: COSO,
+          month: m,
+          count: chunk.length,
+          total: items.length,
+          batch: Math.floor(i / BATCH) + 1,
+          at: serverTimestamp()
+        });
         await batch.commit();
         done += chunk.length;
       }
-      notify("Đã xóa " + done + " vi phạm tháng " + m + ".");
+      notify("Đã xóa " + done + " vi phạm tháng " + m + " (đã sao lưu).");
       document.getElementById("filterMonth").value = "";
 
       // Làm mới lại phần đang hiển thị
@@ -773,6 +887,7 @@ function updateExportButton() {
   if (btn) btn.style.display = shown ? "inline-flex" : "none";
   if (btnSang) btnSang.style.display = shown ? "inline-flex" : "none";
   if (btnChieu) btnChieu.style.display = shown ? "inline-flex" : "none";
+  updateActionMenu();
 }
 
 /* ===== XUẤT EXCEL (chỉ ngày đã lọc, không cần Admin) ===== */
@@ -785,6 +900,9 @@ function normBuoi(b) {
     .replace(/[ỀẾỂỄỆ]/g, "E")
     .trim();
 }
+function buoiLabel(b) {
+  return normBuoi(b) === "CHIEU" ? "Chiều" : "Sáng";
+}
 
 // Đóng gói 1 danh sách bản ghi thành các dòng Excel (cùng cột như bảng)
 function makeExcelRows(list) {
@@ -796,7 +914,7 @@ function makeExcelRows(list) {
     "Khóa": v.khoaHoc || "",
     "Khoa": v.khoa || "",
     "Ngày": v.ngay || "",
-    "Buổi": v.buoi || "",
+    "Buổi": buoiLabel(v.buoi),
     "Vi phạm": v.vipham || "",
     "Thời gian nhập": (v.createdAt && v.createdAt.toDate
       ? v.createdAt.toDate().toLocaleString("vi-VN")

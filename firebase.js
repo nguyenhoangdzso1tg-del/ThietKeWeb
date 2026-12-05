@@ -5,7 +5,9 @@ import {
   getFirestore,
   initializeFirestore,
   persistentLocalCache,
-  persistentMultipleTabManager
+  persistentMultipleTabManager,
+  terminate,
+  clearIndexedDbPersistence
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
 import { getAuth, GoogleAuthProvider } from
@@ -41,7 +43,7 @@ try {
   db = getFirestore(app);
 }
 
-export { db };
+export { db, terminate, clearIndexedDbPersistence };
 export const auth = getAuth(app);
 
 /* Đăng nhập bằng Google */

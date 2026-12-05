@@ -1,61 +1,102 @@
+/* Màu sắc đã được gộp về tokens.css (nạp trước file này). */
+:focus-visible{outline:none;box-shadow:var(--focus)}
+.u-card{background:var(--theme-card);border:1px solid var(--theme-border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.u-chip{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:700}
+.u-chip.ok{background:var(--success-soft);color:var(--success)}
+.u-chip.warn{background:var(--warn-soft);color:var(--warn)}
+.u-chip.bad{background:var(--danger-soft);color:var(--danger)}
+
 /* =========================================================
    THEME SÁNG / TỐI
    Chỉ ghi đè khi <html data-theme="dark">.
    ========================================================= */
 
-:root {
-  --theme-bg: #f3f4f6;
-  --theme-card: #ffffff;
-  --theme-text: #111827;
-  --theme-muted: #6b7280;
-  --theme-border: #e5e7eb;
-  --theme-input: #ffffff;
+body {
+  background: var(--bg);
+  color: var(--text);
 }
 
-html[data-theme="dark"] {
-  color-scheme: dark;
-  --theme-bg: #0b1220;
-  --theme-card: #111c2e;
-  --theme-text: #e5edf7;
-  --theme-muted: #94a3b8;
-  --theme-border: #25324a;
-  --theme-input: #0f1a2b;
+
+/* Màn hình chặn quyền — dùng token, không inline style */
+.auth-blocking {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15,23,42,.65);
+  backdrop-filter: blur(4px);
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+.auth-blocking-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 26px 22px;
+  text-align: center;
+  background: var(--theme-card);
+  color: var(--theme-text);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.auth-blocking-icon { font-size: 42px; margin-bottom: 10px; }
+.auth-blocking-title { margin: 0 0 10px; font-size: 19px; }
+.auth-blocking-text { margin: 0 0 18px; color: var(--theme-muted); font-size: 14px; line-height: 1.55; }
+.auth-blocking-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.auth-blocking-btn {
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-sm);
+  background: var(--theme-input);
+  color: var(--theme-text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.auth-blocking-btn.is-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
 }
 
-/* ---------- Nền / chữ cơ bản ---------- */
-html[data-theme="dark"],
-html[data-theme="dark"] body {
-  background: #0b1220 !important;
-  color: #e5edf7 !important;
+/* Trên mobile, bottom nav đã thay thế topbar trùng lặp. */
+@media (max-width: 767.98px) {
+  body.has-app-nav .topbar {
+    display: none;
+  }
 }
 
 html[data-theme="dark"] .bg-gray-100,
 html[data-theme="dark"] .bg-slate-100 {
-  background-color: #0b1220 !important;
+  background-color: #0b1220;
 }
 
 html[data-theme="dark"] .bg-gray-50,
 html[data-theme="dark"] .bg-slate-50 {
-  background-color: #0f1a2b !important;
+  background-color: #0f1a2b;
 }
 
 html[data-theme="dark"] .bg-gray-200,
 html[data-theme="dark"] .bg-slate-200 {
-  background-color: #1c2a40 !important;
+  background-color: #1c2a40;
 }
 
 html[data-theme="dark"] .bg-white {
-  background-color: #111c2e !important;
+  background-color: #111c2e;
   color: #e5edf7;
 }
 
 html[data-theme="dark"] .bg-blue-50 {
-  background-color: #12233d !important;
-  color: #93c5fd !important;
+  background-color: #12233d;
+  color: #93c5fd;
 }
 
 html[data-theme="dark"] .bg-blue-100 {
-  background-color: #16243a !important;
+  background-color: #16243a;
 }
 
 html[data-theme="dark"] .text-gray-800,
@@ -63,18 +104,18 @@ html[data-theme="dark"] .text-gray-700,
 html[data-theme="dark"] .text-slate-800,
 html[data-theme="dark"] .text-slate-700,
 html[data-theme="dark"] .text-gray-900 {
-  color: #e5edf7 !important;
+  color: #e5edf7;
 }
 
 html[data-theme="dark"] .text-gray-600,
 html[data-theme="dark"] .text-gray-500,
 html[data-theme="dark"] .text-slate-600,
 html[data-theme="dark"] .text-slate-500 {
-  color: #9fb0c6 !important;
+  color: #9fb0c6;
 }
 
 html[data-theme="dark"] .text-blue-700 {
-  color: #93c5fd !important;
+  color: #93c5fd;
 }
 
 html[data-theme="dark"] .border,
@@ -83,21 +124,21 @@ html[data-theme="dark"] .border-b,
 html[data-theme="dark"] .border-gray-100,
 html[data-theme="dark"] .border-gray-200,
 html[data-theme="dark"] .border-slate-200 {
-  border-color: #25324a !important;
+  border-color: #25324a;
 }
 
 /* ---------- Form ---------- */
 html[data-theme="dark"] input,
 html[data-theme="dark"] select,
 html[data-theme="dark"] textarea {
-  background-color: #0f1a2b !important;
-  color: #e5edf7 !important;
-  border-color: #334155 !important;
+  background-color: #0f1a2b;
+  color: #e5edf7;
+  border-color: #334155;
 }
 
 html[data-theme="dark"] input::placeholder,
 html[data-theme="dark"] textarea::placeholder {
-  color: #64748b !important;
+  color: #64748b;
 }
 
 html[data-theme="dark"] option {
@@ -107,31 +148,31 @@ html[data-theme="dark"] option {
 
 /* ---------- Bảng ---------- */
 html[data-theme="dark"] table {
-  background-color: #111c2e !important;
-  color: #e5edf7 !important;
+  background-color: #111c2e;
+  color: #e5edf7;
 }
 
 html[data-theme="dark"] thead,
 html[data-theme="dark"] thead th {
-  background: #1c2a40 !important;
-  color: #e5edf7 !important;
+  background: #1c2a40;
+  color: #e5edf7;
 }
 
 html[data-theme="dark"] th,
 html[data-theme="dark"] td {
-  border-color: #25324a !important;
+  border-color: #25324a;
 }
 
 html[data-theme="dark"] tbody tr:nth-child(even) {
-  background-color: #0f1a2b !important;
+  background-color: #0f1a2b;
 }
 
 html[data-theme="dark"] tbody tr:hover {
-  background-color: #16243a !important;
+  background-color: #16243a;
 }
 
 html[data-theme="dark"] tbody tr.selected-row {
-  background-color: #3b1d24 !important;
+  background-color: #3b1d24;
 }
 
 /* ---------- Thẻ / khối ---------- */
@@ -145,71 +186,72 @@ html[data-theme="dark"] .pick-btn,
 html[data-theme="dark"] .sv-card,
 html[data-theme="dark"] .login-container,
 html[data-theme="dark"] .profile-card {
-  background-color: #111c2e !important;
-  border-color: #25324a !important;
-  color: #e5edf7 !important;
+  background-color: #111c2e;
+  border-color: #25324a;
+  color: #e5edf7;
 }
 
 html[data-theme="dark"] .pick-btn:hover {
-  background-color: #16243a !important;
-  border-color: #2d405f !important;
+  background-color: #16243a;
+  border-color: #2d405f;
 }
 
 html[data-theme="dark"] .sv-ten,
 html[data-theme="dark"] .pick-btn .pick-main {
-  color: #e5edf7 !important;
+  color: #e5edf7;
 }
 
 html[data-theme="dark"] .sv-ma,
 html[data-theme="dark"] .pick-btn .sub,
 html[data-theme="dark"] .dd-table .tiny {
-  color: #94a3b8 !important;
+  color: #94a3b8;
 }
 
 html[data-theme="dark"] .sv-card.status-kp {
-  background: #2a1418 !important;
-  border-color: #7f1d1d !important;
+  background: #2a1418;
+  border-color: #7f1d1d;
 }
 html[data-theme="dark"] .sv-card.status-cp {
-  background: #2a230f !important;
-  border-color: #854d0e !important;
+  background: #2a230f;
+  border-color: #854d0e;
 }
 html[data-theme="dark"] .sv-card.status-kv {
-  background: #10231a !important;
-  border-color: #166534 !important;
+  background: #10231a;
+  border-color: #166534;
 }
 
 html[data-theme="dark"] .dd-table thead {
-  background: #1c2a40 !important;
+  background: #1c2a40;
 }
 
 html[data-theme="dark"] .dd-table th {
-  color: #cbd5e1 !important;
+  color: #cbd5e1;
 }
 
 /* ---------- Bảng lịch ---------- */
 html[data-theme="dark"] table.calendar-table th {
-  background: #16243a !important;
-  color: #93c5fd !important;
-  border-color: #25324a !important;
+  background: #16243a;
+  color: #93c5fd;
+  border-color: #25324a;
 }
 
 html[data-theme="dark"] table.calendar-table td {
-  border-color: #25324a !important;
+  border-color: #25324a;
   color: #e5edf7;
 }
 
 html[data-theme="dark"] table.calendar-table td:hover:not(.inactive) {
-  background: #1d2f49 !important;
+  background: #1d2f49;
 }
 
 html[data-theme="dark"] table.calendar-table td.inactive {
-  background: #0f1a2b !important;
-  color: #3f5471 !important;
+  background: #0f1a2b;
+  color: #3f5471;
 }
 
 html[data-theme="dark"] .coso-line {
-  background: linear-gradient(135deg, #172554, #1e1b4b) !important;
+  background: none;
+  color: #93c5fd;
 }
 
 /* ---------- Tiêu đề / phụ ---------- */
@@ -217,49 +259,49 @@ html[data-theme="dark"] h1,
 html[data-theme="dark"] h2,
 html[data-theme="dark"] h3,
 html[data-theme="dark"] .title {
-  color: #e5edf7 !important;
+  color: #e5edf7;
 }
 
 html[data-theme="dark"] .sub,
 html[data-theme="dark"] .hint,
 html[data-theme="dark"] #selectedDaysLabel {
-  color: #94a3b8 !important;
+  color: #94a3b8;
 }
 
 html[data-theme="dark"] #totalCount {
-  color: #93c5fd !important;
+  color: #93c5fd;
 }
 
 /* ---------- Modal xếp hạng ---------- */
 html[data-theme="dark"] #rankingModal > div.relative {
-  background: #111c2e !important;
+  background: #111c2e;
   color: #e5edf7;
 }
 
 html[data-theme="dark"] #rankingModal .bg-gray-50 {
-  background: #0f1a2b !important;
-  border-color: #25324a !important;
+  background: #0f1a2b;
+  border-color: #25324a;
 }
 
 html[data-theme="dark"] #rankingModal .border-b {
-  border-color: #25324a !important;
+  border-color: #25324a;
 }
 
 html[data-theme="dark"] .rank-tab {
-  background: #0f1a2b !important;
-  color: #cbd5e1 !important;
-  border-color: #334155 !important;
+  background: #0f1a2b;
+  color: #cbd5e1;
+  border-color: #334155;
 }
 
 html[data-theme="dark"] .rank-tab.active {
-  background: #312e81 !important;
-  border-color: #312e81 !important;
-  color: #fff !important;
+  background: #312e81;
+  border-color: #312e81;
+  color: #fff;
 }
 
 /* ---------- Toast / credit ---------- */
 html[data-theme="dark"] .auth-shell .credit {
-  color: var(--login-credit, #cbd5e1);
+  color: #94a3b8;
 }
 
 /* ---------- Scrollbar ---------- */
@@ -269,17 +311,8 @@ html[data-theme="dark"] * {
 
 /* =========================================================
    LIQUID GLASS – chỉ áp dụng cho nút trên sidebar nền thiên hà
+   (biến --lg-* nằm trong tokens.css)
    ========================================================= */
-:root {
-  --lg-rgb: 32, 85, 172;
-  --lg-alpha: .62;
-  --lg-alpha-2: .40;
-  --lg-alpha-3: .30;
-  --lg-border: rgba(255, 255, 255, .55);
-  --lg-border-hover: rgba(255, 255, 255, .82);
-  --lg-shadow: 0 10px 24px rgba(15, 23, 42, .16), 0 2px 7px rgba(15, 23, 42, .08);
-  --lg-shadow-hover: 0 14px 30px rgba(15, 23, 42, .20), 0 4px 10px rgba(15, 23, 42, .10);
-}
 
 /* Khung kính chung — hiệu ứng .btn-glass áp dụng cho mọi nút kính cũ */
 .btn-glass,
@@ -496,37 +529,53 @@ html[data-theme="dark"] .row button.ghost {
 }
 
 /* =========================================================
-   BỘ BIẾN DÙNG CHUNG + APP SHELL (bottom nav / focus / a11y)
-   Các component mới chỉ dùng biến ở đây, không ghi màu cứng.
+   APP SHELL + A11Y (bottom nav / focus / touch target)
+   Biến màu --ui-* nằm trong tokens.css.
    ========================================================= */
-:root {
-  --ui-primary: #2563eb;
-  --ui-primary-dark: #1d4ed8;
-  --ui-nav-bg: rgba(255, 255, 255, 0.94);
-  --ui-nav-border: #e2e8f0;
-  --ui-nav-text: #64748b;
-  --ui-nav-active: #2563eb;
-  --ui-nav-shadow: 0 -8px 30px rgba(15, 23, 42, 0.12);
-  --ui-radius: 16px;
-  --ui-shadow-card: 0 10px 30px rgba(15, 23, 42, 0.1);
-}
 
-html[data-theme="dark"] {
-  --ui-primary: #60a5fa;
-  --ui-primary-dark: #93c5fd;
-  --ui-nav-bg: rgba(15, 23, 42, 0.96);
-  --ui-nav-border: #25324a;
-  --ui-nav-text: #94a3b8;
-  --ui-nav-active: #93c5fd;
-  --ui-nav-shadow: 0 -8px 30px rgba(0, 0, 0, 0.5);
-  --ui-shadow-card: 0 10px 30px rgba(0, 0, 0, 0.45);
-}
-
-/* Viền focus rõ ràng khi dùng bàn phím */
-:focus-visible {
-  outline: 3px solid var(--ui-primary);
+/* Viền focus rõ ràng khi dùng bàn phím (không dùng outline:none trần) */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 70%, white);
   outline-offset: 2px;
-  border-radius: 6px;
+  box-shadow: var(--focus);
+}
+
+/* Biểu tượng SVG inline thay Font Awesome */
+.icon {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  vertical-align: -0.125em;
+  flex: none;
+}
+.icon-slot { display: inline-flex; align-items: center; justify-content: center; }
+.spinner {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  vertical-align: -0.125em;
+  animation: app-spin 0.75s linear infinite;
+}
+@keyframes app-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation-duration: 1.6s; }
+}
+
+/* Vùng chạm tối thiểu 44px cho các nút/ô điều khiển chính */
+.btn, .btn-base, .btn-export, .filter-btn, .top-link, .back, .btn-sm,
+.refresh-btn, .approve-btn, .reject-btn, .delete-btn, .btn-trash,
+.btn-confirm-delete, .btn-cancel-select, .theme-choice, .google-btn,
+.auth-blocking-btn, .rank-tab, button.primary, button.danger,
+.icon-btn, .cup-btn, #menuBtn {
+  min-height: 44px;
+}
+.icon-btn, .cup-btn, #menuBtn, .theme-toggle {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 /* Tailwind text-xs (12px) → tối thiểu 13px để dễ đọc trên điện thoại */
@@ -571,8 +620,11 @@ html[data-theme="dark"] {
   transition: background 0.18s ease, color 0.18s ease;
 }
 
-.app-bottom-nav .app-nav-item i {
+.app-bottom-nav .app-nav-item i,
+.app-bottom-nav .app-nav-item .icon {
   font-size: 19px;
+  width: 19px;
+  height: 19px;
   line-height: 1;
 }
 

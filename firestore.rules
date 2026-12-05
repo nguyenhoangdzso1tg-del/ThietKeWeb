@@ -20,7 +20,9 @@ service cloud.firestore {
     function isApproved() {
       return signedIn()
         && userData().approved == true
-        && userData().rejected != true;
+        && userData().rejected != true
+        && userData().coso is string
+        && userData().coso.size() > 0;
     }
 
     function myRole() {
@@ -39,9 +41,26 @@ service cloud.firestore {
       return userData().coso;
     }
 
+    function hopLeCoso(value) {
+      return value == 'Chu Văn An' || value == 'Mạc Cửu';
+    }
+
+    // Lặp lại danh sách khoa từ config.js (rules không đọc được file JS).
+    function khoaCuaCoso(coso) {
+      return coso == 'Mạc Cửu'
+        ? ['CƠ KHÍ - XÂY DỰNG', 'ĐIỆN - ĐIỆN TỬ', 'DU LỊCH - NGOẠI NGỮ']
+        : ['KINH TẾ - NÔNG NGHIỆP', 'CÔNG NGHỆ THÔNG TIN'];
+    }
+
+    function khoaCuaToi() {
+      // Không có cơ sở hợp lệ → không được ghi sinh viên (admin vẫn bypass).
+      return hopLeCoso(myCoso()) ? khoaCuaCoso(myCoso()) : [];
+    }
+
     // Admin cứng: chỉ chính gmail này được sửa/xoá hồ sơ của nó
     function isHardAdminSelf() {
       return signedIn()
+        && request.auth.token.email_verified == true
         && request.auth.token.email == 'nguyenhoangdzso1tg@gmail.com';
     }
 
@@ -65,7 +84,13 @@ service cloud.firestore {
         && request.resource.data.approved == false
         && request.resource.data.rejected == false
         && request.resource.data.coso == ''
-        && request.resource.data.email == request.auth.token.email;
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 60
+        && request.resource.data.photoURL is string
+        && request.resource.data.photoURL.size() < 40000
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
 
       // Admin tối cao bị khoá; admin thường không hạ/xoá admin khác.
       // Người dùng chỉ sửa tên/avatar/giao diện của chính mình.
@@ -73,14 +98,48 @@ service cloud.firestore {
         ? (isHardAdminSelf()
             && request.resource.data.role == 'admin'
             && request.resource.data.approved == true
-            && request.resource.data.rejected != true)
+            && request.resource.data.rejected != true
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly([
+                  'role', 'approved', 'rejected', 'coso', 'updatedAt',
+                  'displayName', 'photoURL', 'theme'
+                ])
+            && request.resource.data.displayName is string
+            && request.resource.data.displayName.size() <= 60
+            && request.resource.data.photoURL is string
+            && (request.resource.data.photoURL == resource.data.photoURL
+                || request.resource.data.photoURL.size() < 40000)
+            && (request.resource.data.coso == ''
+                || hopLeCoso(request.resource.data.coso))
+            && request.resource.data.updatedAt == request.time
+            && request.resource.data.email == resource.data.email
+            && request.resource.data.createdAt == resource.data.createdAt)
         : ((isAdmin()
-              && (resource.data.role != 'admin'
-                  || isHardAdminSelf()
-                  || (request.resource.data.role == 'admin'
-                      && request.resource.data.approved == resource.data.approved
-                      && request.resource.data.rejected == resource.data.rejected)))
+              // Chỉ admin tối cao được đặt role='admin' hoặc chỉnh hồ sơ admin khác.
+              && (isHardAdminSelf()
+                  || (resource.data.role != 'admin'
+                      && request.resource.data.role != 'admin'))
+              // Admin chỉ được đổi các trường quản trị, không đổi danh tính.
+              && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['role', 'approved', 'rejected', 'coso', 'updatedAt'])
+              && (request.resource.data.coso == ''
+                  || hopLeCoso(request.resource.data.coso))
+              && request.resource.data.updatedAt == request.time
+              && request.resource.data.email == resource.data.email
+              && request.resource.data.createdAt == resource.data.createdAt)
             || (isSelf()
+                && isApproved()
+                // Người dùng chỉ được sửa hồ sơ + thời điểm cập nhật.
+                && request.resource.data.diff(resource.data).affectedKeys()
+                    .hasOnly(['displayName', 'photoURL', 'theme', 'updatedAt'])
+                && request.resource.data.displayName is string
+                && request.resource.data.displayName.size() <= 60
+                && request.resource.data.photoURL is string
+                // Cho giữ nguyên ảnh cũ (có thể lớn hơn 40k) để không chặn
+                // việc đổi tên/giao diện; ảnh mới vẫn phải dưới 40k.
+                && (request.resource.data.photoURL == resource.data.photoURL
+                    || request.resource.data.photoURL.size() < 40000)
+                && request.resource.data.updatedAt == request.time
                 && request.resource.data.role == resource.data.role
                 && request.resource.data.approved == resource.data.approved
                 && request.resource.data.rejected == resource.data.rejected
@@ -100,13 +159,27 @@ service cloud.firestore {
     // Chỉ đọc 1 document nhỏ thay vì quét toàn bộ collection students.
     match /meta/{id} {
       allow read: if isApproved();
+      // Chỉ admin được ghi cây Khoa → Khóa → Lớp dùng chung.
+      // Quản lí vẫn thêm/xoá sinh viên trong phạm vi cơ sở ở collection students,
+      // nhưng không được ghi đè document tổng hợp.
       allow write: if isAdmin() && id == 'studentTree';
     }
 
     /* ---------- Danh sách sinh viên ---------- */
     match /students/{id} {
       allow read: if isApproved();
-      allow write: if isManager();
+      // Danh sách khoa lặp lại từ config.js (rules không đọc được file JS).
+      allow create: if isManager()
+        && (isAdmin()
+            || (request.resource.data.khoa is string
+                && request.resource.data.khoa in khoaCuaToi()));
+      allow update: if isManager()
+        && (isAdmin()
+            || (resource.data.khoa in khoaCuaToi()
+                && request.resource.data.khoa is string
+                && request.resource.data.khoa in khoaCuaToi()));
+      allow delete: if isManager()
+        && (isAdmin() || resource.data.khoa in khoaCuaToi());
     }
 
     /* ---------- Vi phạm ---------- */
@@ -116,12 +189,89 @@ service cloud.firestore {
 
       allow create: if isApproved()
         && (isAdmin() || request.resource.data.coso == myCoso())
-        && request.resource.data.keys().hasAll(['nguoiNhap', 'nguoiNhapEmail', 'coso'])
+        && request.resource.data.keys().hasAll([
+          'maSV', 'hoTen', 'lop', 'khoaHoc', 'khoa',
+          'ngay', 'buoi', 'vipham', 'coso',
+          'nguoiNhap', 'nguoiNhapEmail', 'createdAt',
+          'year', 'month', 'day', 'week', 'dateKey'
+        ])
+        && hopLeCoso(request.resource.data.coso)
+        && request.resource.data.maSV is string
+        && request.resource.data.maSV.size() <= 30
+        && request.resource.data.hoTen is string
+        && request.resource.data.hoTen.size() <= 120
+        && request.resource.data.lop is string
+        && request.resource.data.lop.size() <= 120
+        && request.resource.data.khoa is string
+        && request.resource.data.khoa.size() <= 120
+        && request.resource.data.khoaHoc is string
+        && request.resource.data.khoaHoc.size() <= 60
+        && request.resource.data.ngay is string
+        && request.resource.data.ngay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.buoi in ['sang', 'chieu']
+        && request.resource.data.vipham is string
+        && request.resource.data.vipham.size() <= 500
+        && request.resource.data.nguoiNhap is string
+        && request.resource.data.nguoiNhap.size() <= 60
+        && request.resource.data.nguoiNhapEmail is string
         && request.auth.token.email is string
-        && request.resource.data.nguoiNhapEmail == request.auth.token.email;
+        && request.resource.data.nguoiNhapEmail == request.auth.token.email
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.year is int
+        && request.resource.data.month is int
+        && request.resource.data.month >= 1
+        && request.resource.data.month <= 12
+        && request.resource.data.day is int
+        && request.resource.data.day >= 1
+        && request.resource.data.day <= 31
+        && request.resource.data.week is int
+        && request.resource.data.week >= 1
+        && request.resource.data.week <= 53
+        && request.resource.data.dateKey == request.resource.data.ngay;
 
-      allow update, delete: if isManager()
+      // Chỉ admin sửa vi phạm; quản lí chỉ tạo/xóa.
+      allow update: if isAdmin()
+        && hopLeCoso(request.resource.data.coso)
+        && request.resource.data.ngay is string
+        && request.resource.data.ngay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.buoi in ['sang', 'chieu']
+        && request.resource.data.dateKey == request.resource.data.ngay
+        && request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if isManager()
         && (isAdmin() || resource.data.coso == myCoso());
+    }
+
+    /* ---------- Thùng rác vi phạm (sao lưu trước khi xóa) ---------- */
+    match /violationsTrash/{id} {
+      allow read: if isAdmin();
+      allow create: if isManager()
+        && (isAdmin() || request.resource.data.coso == myCoso())
+        && request.resource.data.originalId == id
+        && hopLeCoso(request.resource.data.coso)
+        && request.resource.data.ngay is string
+        && request.resource.data.ngay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.deletedAt == request.time
+        && request.resource.data.deletedBy == request.auth.uid
+        && request.resource.data.deleteScope in ['single', 'selected', 'month'];
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    /* ---------- Nhật ký thao tác quản trị ---------- */
+    match /auditLogs/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.action == 'deleteMonthViolations'
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.actorEmail == request.auth.token.email
+        && hopLeCoso(request.resource.data.coso)
+        && request.resource.data.month is string
+        && request.resource.data.month.matches('^[0-9]{4}-[0-9]{2}$')
+        && request.resource.data.count is int
+        && request.resource.data.count > 0
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
     }
 
     /* ---------- Chặn mọi truy cập khác ---------- */

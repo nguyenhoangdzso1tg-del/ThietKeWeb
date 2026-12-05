@@ -61,13 +61,10 @@ function init(profile) {
     const role = current.role || "user";
     roleBadge.className = "badge role " + role;
     roleBadge.innerHTML =
-      '<i class="fa-solid ' +
-      (role === "admin"
-        ? "fa-user-shield"
-        : role === "manager"
-        ? "fa-user-tie"
-        : "fa-user") +
-      '"></i> ' +
+      window.appIcon(
+        role === "admin" ? "user-shield" : role === "manager" ? "user-tie" : "user"
+      ) +
+      " " +
       (ROLE_LABEL[role] || role);
 
     if (isAdmin(current)) {
@@ -94,6 +91,11 @@ function init(profile) {
   function setMsg(text, ok) {
     msg.className = "msg " + (ok ? "ok" : "err");
     msg.innerHTML = text || "";
+  }
+
+  function setMsgPlain(text, ok) {
+    msg.className = "msg " + (ok ? "ok" : "err");
+    msg.textContent = String(text || "");
   }
 
   /* ---------- Chọn giao diện ---------- */
@@ -136,7 +138,7 @@ function init(profile) {
       setMsg("Đã chọn ảnh mới. Nhấn <b>Lưu thay đổi</b> để cập nhật.", true);
     } catch (e) {
       console.error(e);
-      setMsg("Không đọc được ảnh: " + (e.message || e), false);
+      setMsgPlain("Không đọc được ảnh. Vui lòng chọn file ảnh khác.", false);
     }
   });
 
@@ -167,7 +169,7 @@ function init(profile) {
 
     saveBtn.disabled = true;
     const old = saveBtn.innerHTML;
-    saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu...';
+    saveBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Đang lưu...';
 
     try {
       await updateDoc(doc(db, "users", user.uid), {
@@ -201,7 +203,12 @@ function init(profile) {
       setMsg("Đã lưu hồ sơ thành công.", true);
     } catch (e) {
       console.error(e);
-      setMsg("Lưu thất bại: " + (e.message || e), false);
+      setMsgPlain(
+        "Lưu thất bại. Kiểm tra kết nối mạng rồi thử lại" +
+          (e && e.code ? " (" + e.code + ")" : "") +
+          ".",
+        false
+      );
     } finally {
       saveBtn.disabled = false;
       saveBtn.innerHTML = old;
@@ -243,7 +250,7 @@ async function fileToAvatarDataURL(file) {
   const dataUrl = await readFileAsDataURL(file);
   const img = await loadImage(dataUrl);
 
-  const SIZE = 256;
+  const SIZE = 160;
   const canvas = document.createElement("canvas");
   canvas.width = SIZE;
   canvas.height = SIZE;
@@ -257,5 +264,10 @@ async function fileToAvatarDataURL(file) {
   const h = img.height * scale;
   ctx.drawImage(img, (SIZE - w) / 2, (SIZE - h) / 2, w, h);
 
-  return canvas.toDataURL("image/jpeg", 0.86);
+  // Giữ dưới giới hạn photoURL của Firestore rules (40.000 ký tự).
+  let avatarDataUrl = canvas.toDataURL("image/jpeg", 0.85);
+  if (avatarDataUrl.length > 39000) {
+    avatarDataUrl = canvas.toDataURL("image/jpeg", 0.7);
+  }
+  return avatarDataUrl;
 }

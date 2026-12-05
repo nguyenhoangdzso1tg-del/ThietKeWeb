@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quản lý danh sách sinh viên</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <title>Quản lý danh sách sinh viên</title>  <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="theme.css">
   <script src="theme-init.js"></script>
+  <script src="icons.js"></script>
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -101,7 +101,7 @@
 </head>
 <body>
   <div class="wrap">
-    <a href="index.html" class="btn-back"><i class="fa-solid fa-arrow-left"></i> Về trang nhập vi phạm</a>
+    <a href="index.html" class="btn-back"><svg class="icon icon-arrow-left" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M9.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.2 288 416 288c17.7 0 32-14.3 32-32s-14.3-32-32-32l-306.7 0L214.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg> Về trang nhập vi phạm</a>
 
     <h1>Quản lý danh sách sinh viên</h1>
     <p class="sub">Thêm khóa / lớp / SV mới, hoặc xóa cả lớp / cả khóa.</p>
@@ -437,6 +437,10 @@
     };
 
     document.getElementById("btnRebuildTree").onclick = async () => {
+      if (profile.role !== "admin") {
+        showMsg("Chỉ admin được cập nhật lại cây lớp / khóa.", false);
+        return;
+      }
       if (!(await ask(
         "Quét lại toàn bộ students để cập nhật cây Khoa → Khóa → Lớp?\n" +
         "Việc này tốn nhiều lượt đọc (chỉ chạy khi dữ liệu lớp bị lệch).\n\nTiếp tục?",

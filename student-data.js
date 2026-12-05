@@ -126,8 +126,9 @@ async function saveTree(tree, options = {}) {
   };
 
   try {
-    // Chỉ admin có quyền ghi meta. Quản lí vẫn dùng được cache cục bộ.
-    await setDoc(doc(db, META_COLLECTION, META_ID), payload, { merge: true });
+    // Ghi đè TOÀN BỘ document (không merge) để lớp/khoa đã xóa không còn sót lại.
+    // Admin và quản lí đều có quyền ghi meta; vẫn giữ cache cục bộ nếu lỗi.
+    await setDoc(doc(db, META_COLLECTION, META_ID), payload);
   } catch (e) {
     if (!options.optional) throw e;
     console.warn("Không có quyền ghi meta/studentTree, dùng cache máy.", e);
