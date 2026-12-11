@@ -13,11 +13,14 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Tài khoản Khách đăng nhập ẩn danh: không có email/email_verified.
-    function isAnonymous() {
+    // Tài khoản Khách: email ảo tạo từ tên, provider Email/Password.
+    // Cùng tên → cùng email → cùng uid, nên là cùng một tài khoản.
+    function isGuestAuth() {
       return signedIn()
         && 'firebase' in request.auth.token
-        && request.auth.token.firebase.sign_in_provider == 'anonymous';
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email is string
+        && request.auth.token.email.matches('(?i)^g_[A-Za-z0-9_-]+@guest\\.local$');
     }
 
     function userData() {
@@ -86,10 +89,10 @@ service cloud.firestore {
       allow read: if isSelf() || isAdmin();
 
       // Tự tạo hồ sơ lần đầu — không thể tự nâng quyền.
-      // Google: chờ admin duyệt/gán cơ sở. Khách (Anonymous): vào ngay với cơ sở CVA.
+      // Google: chờ admin duyệt/gán cơ sở. Khách (email ảo): vào ngay với cơ sở CVA.
       allow create: if (
         isSelf()
-        && !isAnonymous()
+        && !isGuestAuth()
         && request.resource.data.role == 'user'
         && request.resource.data.approved == false
         && request.resource.data.rejected == false
@@ -103,14 +106,14 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
       ) || (
         isSelf()
-        && isAnonymous()
+        && isGuestAuth()
         // Admin đã xoá tài khoản Khách này thì không cho tự tạo lại.
         && !exists(/databases/$(database)/documents/blockedUsers/$(uid))
         && request.resource.data.keys().hasOnly([
              'email', 'displayName', 'photoURL', 'role', 'approved',
              'rejected', 'coso', 'isGuest', 'theme', 'createdAt', 'updatedAt'
            ])
-        && request.resource.data.email == ''
+        && request.resource.data.email == request.auth.token.email
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() > 0
         && request.resource.data.displayName.size() <= 60
@@ -195,6 +198,22 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    /* ---------- Danh sách tên tài khoản Khách (hiện nút ở trang đăng nhập) ----------
+       Cho phép mọi người đọc để hiện nút "vào nhanh"; chỉ chính uid đó hoặc
+       admin được ghi/xoá. */
+    match /guestAccounts/{uid} {
+      allow read: if true;
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && isGuestAuth()
+        && request.resource.data.uid == uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.email == request.auth.token.email;
+      allow delete: if (signedIn() && request.auth.uid == uid) || isAdmin();
+    }
+
     /* ---------- Siêu dữ liệu (cây Khoa → Khóa → Lớp) ---------- */
     // Chỉ đọc 1 document nhỏ thay vì quét toàn bộ collection students.
     match /meta/{id} {
@@ -254,11 +273,8 @@ service cloud.firestore {
         && request.resource.data.nguoiNhap is string
         && request.resource.data.nguoiNhap.size() <= 60
         && request.resource.data.nguoiNhapEmail is string
-        // Google: email phải khớp token. Khách (Anonymous): để trống.
-        && (isAnonymous()
-              ? request.resource.data.nguoiNhapEmail == ''
-              : (request.auth.token.email is string
-                 && request.resource.data.nguoiNhapEmail == request.auth.token.email))
+        && request.auth.token.email is string
+        && request.resource.data.nguoiNhapEmail == request.auth.token.email
         && request.resource.data.createdAt == request.time
         && request.resource.data.year is int
         && request.resource.data.month is int

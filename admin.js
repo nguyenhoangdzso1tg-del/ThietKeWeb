@@ -150,7 +150,7 @@ function init() {
         return;
       }
       const deleteNote = user.isGuest
-        ? "Tài khoản Khách sẽ bị khoá theo uid; nếu mở lại trên cùng trình duyệt sẽ không tự tạo hồ sơ mới."
+        ? "Tài khoản Khách sẽ bị khoá theo uid và tên sẽ biến mất khỏi danh sách vào nhanh."
         : "Tài khoản Google vẫn tồn tại; nếu người này đăng nhập lại sẽ được tạo hồ sơ mới ở trạng thái chờ duyệt.";
       if (
         !(await ask(
@@ -493,6 +493,15 @@ async function removeUser(uid) {
         });
       } catch (e) {
         console.warn("Không ghi được danh sách khoá (cần publish rules mới):", e);
+      }
+    }
+
+    // Xoá luôn tên khỏi danh sách nút "vào nhanh" trên trang đăng nhập.
+    if (user.isGuest === true) {
+      try {
+        await deleteDoc(doc(db, "guestAccounts", uid));
+      } catch (e) {
+        console.warn("Không xoá được tên khỏi danh sách Khách:", e);
       }
     }
 

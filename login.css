@@ -198,6 +198,37 @@ html[data-theme="dark"] .google-btn {
 
 .guest-box .note { margin-top: 10px; }
 
+.guest-saved {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1.5px dashed var(--login-border);
+  border-radius: 14px;
+  background: var(--login-input);
+}
+
+.guest-saved-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.guest-saved-btn {
+  padding: 8px 14px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--primary);
+  background: var(--login-card);
+  color: var(--primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.guest-saved-btn:hover {
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+
 .note {
   margin: 16px 0 0;
   color: var(--login-muted);

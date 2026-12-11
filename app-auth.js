@@ -26,8 +26,13 @@ export const ROLE_LABEL = {
   user: "Người dùng"
 };
 
-/* Tài khoản Khách: vào bằng tên, không cần email, không cần admin duyệt. */
+/* Tài khoản Khách: cùng một tên → cùng một email ảo → cùng một uid.
+   Email được tạo tự động từ tên; người dùng không cần nhập Gmail. */
 export const GUEST_COSO = "Chu Văn An";
+
+export function isGuestEmail(email) {
+  return /^g_[A-Za-z0-9_-]+@guest\.local$/i.test(String(email || "").trim());
+}
 
 /* Admin cứng: gmail này luôn là Admin, chỉ được tự đổi cơ sở */
 export const HARD_ADMIN_EMAIL = "nguyenhoangdzso1tg@gmail.com";
@@ -147,7 +152,7 @@ export async function loadProfile(user, options = {}) {
 
   if (!create) return null;
 
-  const isGuest = user.isAnonymous === true;
+  const isGuest = isGuestEmail(user.email);
 
   // Admin có thể xoá tài khoản Khách. Nếu uid đã bị khoá, không tạo lại hồ sơ.
   if (isGuest) {

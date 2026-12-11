@@ -91,7 +91,7 @@ export async function sendViolations(violationList) {
   if (!profile || !profile.coso) {
     throw new Error("Chưa xác định được cơ sở của tài khoản đang đăng nhập.");
   }
-  // Tài khoản Khách (Anonymous) không có email → để trống, rules cho phép.
+  // Tài khoản Khách có email ảo g_...@guest.local, vẫn khớp rules như email thường.
   const email = (auth.currentUser && auth.currentUser.email) || profile.email || "";
   const nguoiNhap = profile.displayName || email || "Người dùng";
 

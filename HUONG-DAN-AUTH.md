@@ -12,14 +12,19 @@ Tài liệu này hướng dẫn cấu hình Firebase cho hệ thống quản lý
 4. Chọn **Google** → bật **Enable**.
 5. Chọn email hỗ trợ (Project support email) → **Save**.
 
-## 1b. Bật đăng nhập ẩn danh (cho tài khoản Khách)
+## 1b. Bật Email/Password (cho tài khoản Khách)
 
 1. Vẫn tại **Authentication** → **Sign-in method**.
-2. Chọn **Anonymous** → bật **Enable** → **Save**.
-3. Phải **Publish lại `firestore.rules`** (xem mục 4) nếu chưa làm sau khi cập nhật file rules.
+2. Chọn **Email/Password** → bật **Enable** → **Save**.
+   (Không cần bật Anonymous; nếu đã bật thì có thể tắt đi.)
+3. Phải **Publish lại `firestore.rules`** (xem mục 4) sau khi cập nhật file rules.
 
-Khi bật, nút **“Vào nhanh bằng tài khoản Khách”** trên trang đăng nhập chỉ cần nhập tên:
+Khi bật, nút **“Vào nhanh bằng tài khoản Khách”** chỉ cần nhập tên:
 không cần Gmail, không cần admin duyệt, chức vụ `Người dùng`, cơ sở mặc định `Chu Văn An`.
+
+- Ứng dụng tự tạo email ảo dạng `g_xxxxxxxxxxxxxxxx@guest.local` từ hash UTF-8 của tên và dùng một mật khẩu chung có trong `auth.js`.
+- **Cùng một tên → cùng email → cùng uid**, nên dù vào lại trên thiết bị khác vẫn là một tài khoản, không bị tạo mới.
+- Mỗi khi có tài khoản Khách, tên của nó được ghi vào collection `guestAccounts` và hiện thành nút bấm ngay trên trang đăng nhập để vào nhanh. Collection này cho phép mọi người đọc (để hiện nút); chỉ admin hoặc chính uid đó được xoá.
 
 ## 2. Thêm tên miền được phép
 
@@ -66,7 +71,7 @@ Quy tắc này đảm bảo:
 - Chỉ `admin` / `quản lí` mới xoá **vi phạm** và quản lý sinh viên.
 - Chỉ `admin` mới duyệt tài khoản, đổi vai trò, đổi cơ sở.
 - Người dùng chỉ được tự sửa tên, avatar và giao diện sáng/tối.
-- Tài khoản **Khách** (Anonymous) được tạo sẵn `approved: true`, `role: "user"`, `coso: "Chu Văn An"`, không có email; nếu admin xoá thì uid đó bị ghi vào `blockedUsers` để không tự tạo lại.
+- Tài khoản **Khách** (email ảo `g_...@guest.local`) được tạo sẵn `approved: true`, `role: "user"`, `coso: "Chu Văn An"`; nếu admin xoá thì uid đó bị ghi vào `blockedUsers` và tên bị xoá khỏi `guestAccounts`.
 
 ## 5. Duyệt người dùng mới
 
@@ -101,7 +106,7 @@ Có thể sửa trực tiếp các trường trên trong Firestore Console nếu
 
 | Lỗi / hiện tượng | Cách xử lý |
 |---|---|
-| `auth/operation-not-allowed` | Chưa bật provider tương ứng (Google hoặc **Anonymous**) trong Authentication → Sign-in method |
+| `auth/operation-not-allowed` | Chưa bật provider tương ứng (Google hoặc **Email/Password**) trong Authentication → Sign-in method |
 | `auth/unauthorized-domain` | Thêm tên miền vào Authorized domains |
 | `Missing or insufficient permissions` | Chưa Publish `firestore.rules`, hoặc tài khoản chưa được duyệt / chưa gán cơ sở |
 | Đã duyệt nhưng vẫn bị chặn | Kiểm tra `approved: true` và `coso` đã có giá trị; bấm Kiểm tra lại / tải lại trang |
@@ -111,8 +116,10 @@ Có thể sửa trực tiếp các trường trên trong Firestore Console nếu
 ## 9. Kiểm tra nhanh sau khi cấu hình
 
 - [ ] Đăng nhập Google thành công.
-- [ ] Bật **Anonymous** và Publish `firestore.rules` mới.
+- [ ] Bật **Email/Password** và Publish `firestore.rules` mới.
 - [ ] Vào nhanh bằng tài khoản Khách: nhập tên → vào được trang chính, không hiện chờ duyệt.
+- [ ] Nhập lại đúng tên đó (hoặc bấm nút tên trong danh sách) → vẫn là một tài khoản, không tạo mới.
+- [ ] Tên khách hiện thành nút bấm trên trang đăng nhập.
 - [ ] Tài khoản Khách hiện trong **Quản trị người dùng** với tag “Khách”, vai trò “Người dùng”, cơ sở “Chu Văn An” và nút **Xoá** hoạt động.
 - [ ] Tài khoản Google mới hiện màn hình “Chờ admin duyệt”.
 - [ ] Admin duyệt + gán cơ sở → người dùng vào được trang chính.
