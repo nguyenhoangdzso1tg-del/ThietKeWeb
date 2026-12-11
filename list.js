@@ -53,10 +53,12 @@ function getCosoLabel() {
 }
 
 let allData = [];
-let lastDeleted = null;
-let deleteTimeout = null;
-// Các id đang chờ xóa thật (trong lúc hiện toast Hoàn tác / chờ Firebase xác nhận)
+// Mỗi lần xóa là một entry riêng: id -> { item, timer, committing }.
+// Map giữ thứ tự thêm → Hoàn tác đúng bản ghi cuối, không timer nào bị "mồ côi".
+const pendingDeletes = new Map();
+// Các id đang chờ xóa thật, dùng để onSnapshot không làm dòng nhảy lại.
 const pendingDeletedIds = new Set();
+let toastHideTimeout = null;
 const tbody = document.getElementById("list");
 
 /* ===== MULTI-SELECT STATE ===== */
@@ -163,7 +165,75 @@ onSnapshot(q, (snapshot) => {
   );
 });
 
-/* ===== SINGLE DELETE (giữ nguyên) ===== */
+/* ===== SINGLE DELETE (giữ nguyên ask() + sao lưu cùng batch) ===== */
+function showUndoToast() {
+  if (!canDelete) return; // người dùng thường không có nút xóa / hủy
+  const toast = document.getElementById("undoToast");
+  if (!toast) return;
+  toast.style.display = "block";
+  if (toastHideTimeout) clearTimeout(toastHideTimeout);
+  toastHideTimeout = setTimeout(() => {
+    toast.style.display = "none";
+    toastHideTimeout = null;
+  }, 8000);
+}
+
+function hideUndoToast() {
+  const toast = document.getElementById("undoToast");
+  if (toast) toast.style.display = "none";
+  if (toastHideTimeout) {
+    clearTimeout(toastHideTimeout);
+    toastHideTimeout = null;
+  }
+}
+
+// Khôi phục 1 dòng (xóa lỗi hoặc Hoàn tác), cả khi đang lọc theo ngày.
+function restoreDeletedRow(item) {
+  if (!item) return;
+  if (!allData.some(v => v.id === item.id)) allData.unshift(item);
+  if (filteredCache && item.ngay === currentFilterDate &&
+      !filteredCache.some(v => v.id === item.id)) {
+    filteredCache.unshift(item);
+  }
+  renderTable(getCurrentDisplayData());
+}
+
+// Gửi lệnh xóa thật: sao lưu violationsTrash + xóa violations trong cùng batch.
+async function commitSingleDelete(id) {
+  const entry = pendingDeletes.get(id);
+  if (!entry || entry.committing) return; // đã Hoàn tác hoặc đang gửi
+  entry.committing = true;
+  if (entry.timer) clearTimeout(entry.timer);
+
+  const item = entry.item;
+  let failed = false;
+  try {
+    if (!item) throw new Error("Không tìm thấy bản ghi để sao lưu.");
+    const batch = writeBatch(db);
+    batch.set(doc(db, "violationsTrash", id), trashPayload(item, "single"));
+    batch.delete(doc(db, "violations", id));
+    await batch.commit();
+  } catch (e) {
+    failed = true;
+    console.error("Lỗi xóa vi phạm:", e);
+    notify(
+      "Xóa thất bại: " + ((e && (e.message || e.code)) || e) +
+      ". Bản ghi đã được khôi phục.\n" +
+      "Kiểm tra quyền của tài khoản và đảm bảo firestore.rules (rule delete của " +
+      "/violations và rule create của /violationsTrash) đã được dán và Publish " +
+      "trong Firebase Console.",
+      "error"
+    );
+  } finally {
+    pendingDeletes.delete(id);
+    pendingDeletedIds.delete(id);
+  }
+
+  if (failed) restoreDeletedRow(item);
+  if (pendingDeletes.size === 0) hideUndoToast();
+  else showUndoToast(); // vẫn còn lần xóa khác đang chờ
+}
+
 function attachDeleteEvents() {
   document.querySelectorAll(".btn-delete").forEach(btn => {
     btn.onclick = async () => {
@@ -183,11 +253,11 @@ function attachDeleteEvents() {
         notify("Không tìm thấy bản ghi để xóa. Vui lòng tải lại trang.");
         return;
       }
-      lastDeleted = item;
 
       // Đánh dấu "đang chờ xóa" để snapshot không làm bản ghi nhảy lại
-      // trong lúc đang hiện toast Hoàn tác
+      // trong lúc đang hiện toast Hoàn tác.
       pendingDeletedIds.add(id);
+      pendingDeletes.set(id, { item, timer: null, committing: false });
 
       // Xóa khỏi allData
       allData = allData.filter(v => v.id !== id);
@@ -199,29 +269,24 @@ function attachDeleteEvents() {
       updateSelectedCount();
       renderTable(getCurrentDisplayData());
 
+      // Mỗi lần xóa có timer riêng → không bị lần xóa sau đè / mồ côi.
+      pendingDeletes.get(id).timer = setTimeout(() => commitSingleDelete(id), 8000);
       showUndoToast();
-
-      deleteTimeout = setTimeout(async () => {
-        try {
-          if (!item) throw new Error("Không tìm thấy bản ghi để sao lưu.");
-          const batch = writeBatch(db);
-          batch.set(
-            doc(db, "violationsTrash", id),
-            trashPayload(item, "single")
-          );
-          batch.delete(doc(db, "violations", id));
-          await batch.commit();
-        } catch (e) {
-          console.error("Lỗi xóa vi phạm:", e);
-          notify("Xóa thất bại: " + (e.message || e), "error");
-        } finally {
-          pendingDeletedIds.delete(id);
-          if (lastDeleted && lastDeleted.id === id) lastDeleted = null;
-        }
-      }, 8000);
     };
   });
 }
+
+// Cảnh báo khi rời trang trong lúc còn bản ghi chờ xóa (8 giây).
+window.addEventListener("beforeunload", (e) => {
+  if (pendingDeletes.size === 0) return;
+  e.preventDefault();
+  e.returnValue = ""; // cần để trình duyệt hiện hộp thoại xác nhận
+});
+
+// Nếu người dùng vẫn rời trang: gửi xóa sớm thay vì để timer bị hủy.
+window.addEventListener("pagehide", () => {
+  [...pendingDeletes.keys()].forEach(id => { commitSingleDelete(id); });
+});
 
 /* ===== MULTI-SELECT EVENTS ===== */
 function attachSelectEvents() {
@@ -606,33 +671,23 @@ if (perPageSelect) {
   });
 }
 
-/* ===== UNDO (giữ nguyên single delete) ===== */
-function showUndoToast() {
-  if (!canDelete) return; // người dùng thường không có nút xóa / hủy
-  const toast = document.getElementById("undoToast");
-  toast.style.display = "block";
-
-  setTimeout(() => {
-    toast.style.display = "none";
-  }, 8000);
-}
-
+/* ===== UNDO: Hoàn tác lần xóa gần nhất trong 8 giây ===== */
 window.undoDelete = function () {
-  if (!lastDeleted) return;
-
-  clearTimeout(deleteTimeout);
-  pendingDeletedIds.delete(lastDeleted.id);
-
-  allData.unshift(lastDeleted);
-  // Khôi phục vào filteredCache nếu đang lọc và ngày khớp
-  if (filteredCache && lastDeleted.ngay === currentFilterDate) {
-    filteredCache.unshift(lastDeleted);
+  if (pendingDeletes.size === 0) return;
+  // Map giữ thứ tự chèn → phần tử cuối là lần xóa gần nhất.
+  const [id, entry] = [...pendingDeletes.entries()].pop();
+  if (entry.committing) {
+    notify("Lệnh xóa của bản ghi này đã được gửi, không thể hoàn tác.");
+    return;
   }
-  renderTable(getCurrentDisplayData());
 
-  lastDeleted = null;
+  if (entry.timer) clearTimeout(entry.timer);
+  pendingDeletes.delete(id);
+  pendingDeletedIds.delete(id);
+  restoreDeletedRow(entry.item);
 
-  document.getElementById("undoToast").style.display = "none";
+  if (pendingDeletes.size === 0) hideUndoToast();
+  else showUndoToast();
 };
 
 const undoDeleteBtn = document.getElementById("undoDeleteBtn");

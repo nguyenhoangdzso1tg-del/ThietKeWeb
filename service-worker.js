@@ -41,10 +41,7 @@ const ASSETS = [
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
-  "./icon-512-maskable.png",
-  "./assets/ranks/hang-1-vang.png",
-  "./assets/ranks/hang-2-bac.png",
-  "./assets/ranks/hang-3-dong.png"
+  "./icon-512-maskable.png"
 ];
 
 // Không cache file dữ liệu/công cụ nhạy cảm.

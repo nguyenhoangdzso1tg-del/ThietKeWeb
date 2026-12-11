@@ -24,8 +24,6 @@ let rankCache = null;
 let rankCacheAt = 0;
 let rankLoading = false;
 
-const RANK_BADGES = ["hang-1-vang.png", "hang-2-bac.png", "hang-3-dong.png"];
-
 // Gộp tên không phân biệt HOA/thường, bỏ khoảng trắng thừa
 function normName(s) {
   return String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
@@ -159,21 +157,12 @@ function renderRanking(list) {
 
     const badge = document.createElement("div");
     badge.className = "rank-badge";
-    badge.setAttribute("role", "img");
     badge.setAttribute("aria-label", "Hạng " + (i + 1));
-    if (i < RANK_BADGES.length) {
-      const image = document.createElement("img");
-      image.className = "rank-medal";
-      image.src = "assets/ranks/" + RANK_BADGES[i];
-      image.alt = "";
-      image.setAttribute("aria-hidden", "true");
-      badge.appendChild(image);
-    } else {
-      const number = document.createElement("span");
-      number.className = "rank-number";
-      number.textContent = String(i + 1);
-      badge.appendChild(number);
-    }
+
+    const number = document.createElement("span");
+    number.className = "rank-number" + (i < 3 ? " rank-" + (i + 1) : "");
+    number.textContent = String(i + 1);
+    badge.appendChild(number);
 
     const wrap = document.createElement("div");
     wrap.className = "flex-1 min-w-0";

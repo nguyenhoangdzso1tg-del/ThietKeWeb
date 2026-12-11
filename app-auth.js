@@ -26,6 +26,9 @@ export const ROLE_LABEL = {
   user: "Người dùng"
 };
 
+/* Tài khoản Khách: vào bằng tên, không cần email, không cần admin duyệt. */
+export const GUEST_COSO = "Chu Văn An";
+
 /* Admin cứng: gmail này luôn là Admin, chỉ được tự đổi cơ sở */
 export const HARD_ADMIN_EMAIL = "nguyenhoangdzso1tg@gmail.com";
 
@@ -144,6 +147,32 @@ export async function loadProfile(user, options = {}) {
 
   if (!create) return null;
 
+  const isGuest = user.isAnonymous === true;
+
+  // Admin có thể xoá tài khoản Khách. Nếu uid đã bị khoá, không tạo lại hồ sơ.
+  if (isGuest) {
+    try {
+      const banned = await getDoc(doc(db, "blockedUsers", user.uid));
+      if (banned.exists()) {
+        return {
+          id: user.uid,
+          email: "",
+          displayName: user.displayName || "Người dùng",
+          photoURL: "",
+          role: "user",
+          approved: false,
+          rejected: true,
+          coso: "",
+          isGuest: true
+        };
+      }
+    } catch (e) {
+      // Chưa publish rules mới → collection blockedUsers chưa đọc được.
+      // Vẫn tiếp tục luồng cũ (rules sẽ tự chặn nếu chưa cập nhật).
+      console.warn("Không kiểm tra được trạng thái khoá của tài khoản Khách:", e);
+    }
+  }
+
   const data = {
     email: user.email || "",
     displayName:
@@ -151,9 +180,10 @@ export async function loadProfile(user, options = {}) {
       (user.email ? user.email.split("@")[0] : "Người dùng"),
     photoURL: user.photoURL || "",
     role: "user",
-    approved: false,
+    approved: isGuest,
     rejected: false,
-    coso: "",
+    coso: isGuest ? GUEST_COSO : "",
+    ...(isGuest ? { isGuest: true } : {}),
     theme: getTheme(),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp()

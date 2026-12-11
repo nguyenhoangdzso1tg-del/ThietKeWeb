@@ -22,6 +22,17 @@
   --warn-soft: #fffbeb;
   --warning: var(--warn);
 
+  /* Bảng xếp hạng: 1 vàng, 2 bạc, 3 đồng */
+  --rank-gold: #b45309;
+  --rank-gold-bg: #fffbeb;
+  --rank-gold-border: #fcd34d;
+  --rank-silver: #475569;
+  --rank-silver-bg: #f8fafc;
+  --rank-silver-border: #cbd5e1;
+  --rank-bronze: #9a4c22;
+  --rank-bronze-bg: #fff7ed;
+  --rank-bronze-border: #fdba74;
+
   /* Nút sidebar: nền đậm để chữ trắng đạt WCAG AA (>= 4.5:1) */
   --btn-home: #0e7490;
   --btn-profile: #0f766e;
@@ -110,6 +121,16 @@ html[data-theme="dark"] {
   --danger-soft: #2a1418;
   --success-soft: #10231a;
   --warn-soft: #3a2a0d;
+
+  --rank-gold: #fcd34d;
+  --rank-gold-bg: #3a2a0d;
+  --rank-gold-border: #b45309;
+  --rank-silver: #e2e8f0;
+  --rank-silver-bg: #1e293b;
+  --rank-silver-border: #64748b;
+  --rank-bronze: #fdba74;
+  --rank-bronze-bg: #3a2114;
+  --rank-bronze-border: #9a4c22;
 
   --theme-bg: #0b1220;
   --theme-card: #111c2e;

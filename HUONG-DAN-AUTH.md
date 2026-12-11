@@ -1,6 +1,6 @@
-# Hướng dẫn đăng nhập Google + phân quyền
+# Hướng dẫn đăng nhập (Google / Khách) + phân quyền
 
-Tài liệu này hướng dẫn cấu hình Firebase cho hệ thống quản lý vi phạm sau khi chuyển sang đăng nhập bằng Google.
+Tài liệu này hướng dẫn cấu hình Firebase cho hệ thống quản lý vi phạm: đăng nhập bằng Google (cần duyệt) hoặc vào nhanh bằng **tài khoản Khách** (chỉ cần tên).
 
 ---
 
@@ -11,6 +11,15 @@ Tài liệu này hướng dẫn cấu hình Firebase cho hệ thống quản lý
 3. Bấm **Add new provider** (hoặc **Get started** nếu chưa bật Authentication).
 4. Chọn **Google** → bật **Enable**.
 5. Chọn email hỗ trợ (Project support email) → **Save**.
+
+## 1b. Bật đăng nhập ẩn danh (cho tài khoản Khách)
+
+1. Vẫn tại **Authentication** → **Sign-in method**.
+2. Chọn **Anonymous** → bật **Enable** → **Save**.
+3. Phải **Publish lại `firestore.rules`** (xem mục 4) nếu chưa làm sau khi cập nhật file rules.
+
+Khi bật, nút **“Vào nhanh bằng tài khoản Khách”** trên trang đăng nhập chỉ cần nhập tên:
+không cần Gmail, không cần admin duyệt, chức vụ `Người dùng`, cơ sở mặc định `Chu Văn An`.
 
 ## 2. Thêm tên miền được phép
 
@@ -57,6 +66,7 @@ Quy tắc này đảm bảo:
 - Chỉ `admin` / `quản lí` mới xoá **vi phạm** và quản lý sinh viên.
 - Chỉ `admin` mới duyệt tài khoản, đổi vai trò, đổi cơ sở.
 - Người dùng chỉ được tự sửa tên, avatar và giao diện sáng/tối.
+- Tài khoản **Khách** (Anonymous) được tạo sẵn `approved: true`, `role: "user"`, `coso: "Chu Văn An"`, không có email; nếu admin xoá thì uid đó bị ghi vào `blockedUsers` để không tự tạo lại.
 
 ## 5. Duyệt người dùng mới
 
@@ -91,7 +101,7 @@ Có thể sửa trực tiếp các trường trên trong Firestore Console nếu
 
 | Lỗi / hiện tượng | Cách xử lý |
 |---|---|
-| `auth/operation-not-allowed` | Chưa bật Google trong Authentication → Sign-in method |
+| `auth/operation-not-allowed` | Chưa bật provider tương ứng (Google hoặc **Anonymous**) trong Authentication → Sign-in method |
 | `auth/unauthorized-domain` | Thêm tên miền vào Authorized domains |
 | `Missing or insufficient permissions` | Chưa Publish `firestore.rules`, hoặc tài khoản chưa được duyệt / chưa gán cơ sở |
 | Đã duyệt nhưng vẫn bị chặn | Kiểm tra `approved: true` và `coso` đã có giá trị; bấm Kiểm tra lại / tải lại trang |
@@ -101,7 +111,10 @@ Có thể sửa trực tiếp các trường trên trong Firestore Console nếu
 ## 9. Kiểm tra nhanh sau khi cấu hình
 
 - [ ] Đăng nhập Google thành công.
-- [ ] Tài khoản mới hiện màn hình “Chờ admin duyệt”.
+- [ ] Bật **Anonymous** và Publish `firestore.rules` mới.
+- [ ] Vào nhanh bằng tài khoản Khách: nhập tên → vào được trang chính, không hiện chờ duyệt.
+- [ ] Tài khoản Khách hiện trong **Quản trị người dùng** với tag “Khách”, vai trò “Người dùng”, cơ sở “Chu Văn An” và nút **Xoá** hoạt động.
+- [ ] Tài khoản Google mới hiện màn hình “Chờ admin duyệt”.
 - [ ] Admin duyệt + gán cơ sở → người dùng vào được trang chính.
 - [ ] `user` không thấy nút xoá trong Danh sách vi phạm.
 - [ ] `manager` xoá được vi phạm.

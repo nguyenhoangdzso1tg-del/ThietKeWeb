@@ -130,6 +130,74 @@ html[data-theme="dark"] .google-btn {
   flex-shrink: 0;
 }
 
+/* ---------- Đăng nhập nhanh bằng tên (tài khoản Khách) ---------- */
+.guest-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 14px;
+  color: var(--login-muted);
+  font-size: 13px;
+}
+.guest-divider::before,
+.guest-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--login-border);
+}
+
+.guest-box {
+  padding: 16px;
+  border: 1.5px solid var(--login-border);
+  border-radius: 14px;
+  background: var(--login-input);
+}
+
+.guest-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--login-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.guest-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1.5px solid var(--login-border);
+  border-radius: 10px;
+  background: var(--login-card);
+  color: var(--login-text);
+  font: inherit;
+  font-size: 15px;
+}
+.guest-input::placeholder { color: var(--login-muted); opacity: 0.8; }
+.guest-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--focus);
+}
+
+.guest-btn {
+  width: 100%;
+  margin-top: 10px;
+  padding: 13px 16px;
+  border: 1.5px solid var(--primary);
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--primary-ink);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+.guest-btn:hover { background: var(--primary-dark); }
+.guest-btn:disabled { opacity: 0.65; cursor: wait; }
+
+.guest-box .note { margin-top: 10px; }
+
 .note {
   margin: 16px 0 0;
   color: var(--login-muted);
@@ -297,28 +365,42 @@ html[data-theme="dark"] .status-pill.approved {
   background: var(--login-input);
 }
 
-/* ---------- Nút đổi sáng/tối ---------- */
-.theme-toggle {
+/* ---------- Nút đổi sáng/tối (44x44, dễ thấy trên nền gradient) ---------- */
+html body .theme-toggle {
   position: fixed;
   top: 16px;
   right: 16px;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;   /* khớp theme.css, không bị co trên mobile */
+  min-height: 44px;
   border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.12);
+  border: 1.5px solid rgba(255, 255, 255, .75);
+  background: rgba(255, 255, 255, .28);
   color: #fff;
+  box-shadow: 0 3px 12px rgba(2, 6, 23, .35), inset 0 1px 0 rgba(255, 255, 255, .45);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
-  backdrop-filter: blur(6px);
-  z-index: 10;
+  font-size: 22px;
+  z-index: 30;       /* luôn nằm trên .auth-shell */
 }
 
-.theme-toggle:hover {
-  background: rgba(255, 255, 255, 0.22);
+/* theme.css có .icon{width:1em;height:1em} — selector này thắng để giữ icon 22px,
+   màu trắng cố định ở cả 2 theme (moon sáng / sun tối). */
+html body .theme-toggle .icon {
+  width: 22px;
+  height: 22px;
+  color: #fff;
+  filter: drop-shadow(0 1px 2px rgba(15, 23, 42, .65));
+}
+
+html body .theme-toggle:hover {
+  background: rgba(255, 255, 255, .42);
+  border-color: rgba(255, 255, 255, .95);
 }
 
 @media (max-width: 420px) {

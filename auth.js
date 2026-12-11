@@ -4,6 +4,8 @@
 import { auth, googleProvider } from "./firebase.js";
 import {
   signInWithPopup,
+  signInAnonymously,
+  updateProfile,
   onAuthStateChanged,
   signOut
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
@@ -17,6 +19,8 @@ import {
 } from "./app-auth.js";
 
 const googleBtn = document.getElementById("googleBtn");
+const guestBtn = document.getElementById("guestBtn");
+const guestName = document.getElementById("guestName");
 const loginView = document.getElementById("loginView");
 const pendingView = document.getElementById("pendingView");
 const pendingAvatar = document.getElementById("pendingAvatar");
@@ -119,6 +123,7 @@ function showPending(profile) {
 /* ---------- Điều hướng theo trạng thái ---------- */
 let routing = false;
 let lastUser = null;
+let guestDisplayName = ""; // tên nhập ở nút "Vào nhanh bằng tài khoản Khách"
 
 async function routeUser(user, forceRefresh) {
   if (routing) return;
@@ -132,6 +137,19 @@ async function routeUser(user, forceRefresh) {
     }
 
     lastUser = user;
+
+    // Với tài khoản Khách, onAuthStateChanged có thể chạy trước hoặc sau lần bấm
+    // nút. Gắn tên vào Auth ngay trước khi đọc/tạo hồ sơ để tên không bị trễ.
+    if (user.isAnonymous && guestDisplayName) {
+      const desiredName = guestDisplayName;
+      guestDisplayName = "";
+      try {
+        await updateProfile(user, { displayName: desiredName });
+      } catch (e) {
+        console.warn("Không lưu được tên Khách:", e);
+      }
+    }
+
     const profile = await loadProfile(user, { create: true });
 
     if (profile && profile.approved === true && profile.rejected !== true) {
@@ -206,6 +224,56 @@ googleBtn.addEventListener("click", async () => {
   } finally {
     googleBtn.disabled = false;
     googleBtn.innerHTML = old;
+  }
+});
+
+/* ---------- Đăng nhập nhanh bằng tài khoản Khách (chỉ cần tên) ---------- */
+if (guestName) {
+  guestName.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") guestBtn.click();
+  });
+}
+
+guestBtn.addEventListener("click", async () => {
+  const name = String(guestName.value || "").trim().replace(/\s+/g, " ");
+  if (!name) {
+    setMsg("Nhập tên của bạn để vào bằng tài khoản Khách.", "error");
+    guestName.focus();
+    return;
+  }
+  if (name.length > 60) {
+    setMsg("Tên quá dài. Vui lòng nhập tối đa 60 ký tự.", "error");
+    guestName.focus();
+    return;
+  }
+
+  setMsg("");
+  guestBtn.disabled = true;
+  const old = guestBtn.innerHTML;
+  guestBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Đang vào...';
+  guestDisplayName = name;
+
+  try {
+    // Nếu đang đăng nhập tài khoản khác, đăng xuất trước khi vào với tư cách Khách.
+    if (auth.currentUser) await signOut(auth);
+    const result = await signInAnonymously(auth);
+    await routeUser(result.user, true);
+  } catch (e) {
+    console.error(e);
+    guestDisplayName = "";
+    const code = e && e.code ? e.code : "";
+    if (code === "auth/operation-not-allowed") {
+      setMsg(
+        "Chưa bật đăng nhập ẩn danh. Vào Firebase Console → Authentication → " +
+        "Sign-in method → bật Anonymous, rồi thử lại.",
+        "error"
+      );
+    } else {
+      setMsgPlain("Không vào được bằng tài khoản Khách: " + (code || "không rõ mã lỗi") + ".", "error");
+    }
+  } finally {
+    guestBtn.disabled = false;
+    guestBtn.innerHTML = old;
   }
 });
 

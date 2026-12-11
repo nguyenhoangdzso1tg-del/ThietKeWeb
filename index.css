@@ -151,11 +151,6 @@
   justify-content: center;
   flex: none;
 }
-.rank-medal {
-  width: 64px;
-  height: 64px;
-  filter: drop-shadow(0 2px 3px rgba(15, 23, 42, .25));
-}
 .rank-number {
   width: 48px;
   height: 48px;
@@ -168,4 +163,19 @@
   color: var(--theme-muted);
   font-size: 16px;
   font-weight: 700;
+}
+.rank-number.rank-1 {
+  border-color: var(--rank-gold-border);
+  background: var(--rank-gold-bg);
+  color: var(--rank-gold);
+}
+.rank-number.rank-2 {
+  border-color: var(--rank-silver-border);
+  background: var(--rank-silver-bg);
+  color: var(--rank-silver);
+}
+.rank-number.rank-3 {
+  border-color: var(--rank-bronze-border);
+  background: var(--rank-bronze-bg);
+  color: var(--rank-bronze);
 }

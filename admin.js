@@ -6,6 +6,7 @@ import {
   collection,
   doc,
   getDocs,
+  setDoc,
   updateDoc,
   deleteDoc,
   serverTimestamp
@@ -148,10 +149,13 @@ function init() {
         showToast("Không thể xoá hồ sơ của chính mình.", true);
         return;
       }
+      const deleteNote = user.isGuest
+        ? "Tài khoản Khách sẽ bị khoá theo uid; nếu mở lại trên cùng trình duyệt sẽ không tự tạo hồ sơ mới."
+        : "Tài khoản Google vẫn tồn tại; nếu người này đăng nhập lại sẽ được tạo hồ sơ mới ở trạng thái chờ duyệt.";
       if (
         !(await ask(
           "Xoá hồ sơ của " + (user.displayName || user.email || uid) + " khỏi Firestore?\n\n" +
-            "Tài khoản Google vẫn tồn tại; nếu người này đăng nhập lại sẽ được tạo hồ sơ mới ở trạng thái chờ duyệt.",
+            deleteNote,
           { title: "Xóa hồ sơ", okText: "Xóa", danger: true }
         ))
       ) {
@@ -283,6 +287,9 @@ function cardHtml(u) {
   const lockedTag = isHardAdmin(u)
     ? '<span class="tag locked">Admin</span>'
     : "";
+  const guestTag = u.isGuest === true
+    ? '<span class="tag guest">Khách</span>'
+    : "";
 
   const statusTag = isSelf || hard
     ? ""
@@ -357,7 +364,7 @@ function cardHtml(u) {
         '<img class="u-avatar" src="' + escapeAttr(u.photoURL || DEFAULT_AVATAR) + '" alt="Avatar">' +
         '<div class="u-info">' +
           '<div class="u-name">' +
-            '<div class="u-tags">' + statusTag + selfTag + lockedTag + '</div>' +
+            '<div class="u-tags">' + statusTag + selfTag + lockedTag + guestTag + '</div>' +
             '<div class="u-display-name">' + escapeHtml(u.displayName || "Người dùng") + '</div>' +
           "</div>" +
           '<div class="u-email">' + escapeHtml(u.email || "(không có email)") + "</div>" +
@@ -476,6 +483,19 @@ async function removeUser(uid) {
   }
 
   try {
+    // Khoá uid của tài khoản Khách để nó không tự tạo hồ sơ lại khi tải trang.
+    if (user.isGuest === true) {
+      try {
+        await setDoc(doc(db, "blockedUsers", uid), {
+          uid,
+          displayName: user.displayName || "",
+          blockedAt: serverTimestamp()
+        });
+      } catch (e) {
+        console.warn("Không ghi được danh sách khoá (cần publish rules mới):", e);
+      }
+    }
+
     await deleteDoc(doc(db, "users", uid));
     allUsers = allUsers.filter((u) => u.id !== uid);
     render();

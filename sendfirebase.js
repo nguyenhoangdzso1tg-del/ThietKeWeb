@@ -91,9 +91,9 @@ export async function sendViolations(violationList) {
   if (!profile || !profile.coso) {
     throw new Error("Chưa xác định được cơ sở của tài khoản đang đăng nhập.");
   }
+  // Tài khoản Khách (Anonymous) không có email → để trống, rules cho phép.
   const email = (auth.currentUser && auth.currentUser.email) || profile.email || "";
   const nguoiNhap = profile.displayName || email || "Người dùng";
-  if (!email) throw new Error("Tài khoản chưa có email để ghi dữ liệu.");
 
   // Gửi theo lô; lô nào commit THÀNH CÔNG thì mới xóa khỏi danh sách local.
   // Mỗi dòng có id cố định → gửi lại không tạo trùng.

@@ -13,6 +13,13 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Tài khoản Khách đăng nhập ẩn danh: không có email/email_verified.
+    function isAnonymous() {
+      return signedIn()
+        && 'firebase' in request.auth.token
+        && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
     function userData() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
@@ -78,8 +85,11 @@ service cloud.firestore {
       // Ai cũng đọc được hồ sơ của mình; admin đọc được tất cả
       allow read: if isSelf() || isAdmin();
 
-      // Tự tạo hồ sơ khi đăng nhập lần đầu — không thể tự nâng quyền
-      allow create: if isSelf()
+      // Tự tạo hồ sơ lần đầu — không thể tự nâng quyền.
+      // Google: chờ admin duyệt/gán cơ sở. Khách (Anonymous): vào ngay với cơ sở CVA.
+      allow create: if (
+        isSelf()
+        && !isAnonymous()
         && request.resource.data.role == 'user'
         && request.resource.data.approved == false
         && request.resource.data.rejected == false
@@ -90,7 +100,30 @@ service cloud.firestore {
         && request.resource.data.photoURL is string
         && request.resource.data.photoURL.size() < 40000
         && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
+        && request.resource.data.updatedAt == request.time
+      ) || (
+        isSelf()
+        && isAnonymous()
+        // Admin đã xoá tài khoản Khách này thì không cho tự tạo lại.
+        && !exists(/databases/$(database)/documents/blockedUsers/$(uid))
+        && request.resource.data.keys().hasOnly([
+             'email', 'displayName', 'photoURL', 'role', 'approved',
+             'rejected', 'coso', 'isGuest', 'theme', 'createdAt', 'updatedAt'
+           ])
+        && request.resource.data.email == ''
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 60
+        && request.resource.data.photoURL == ''
+        && request.resource.data.role == 'user'
+        && request.resource.data.approved == true
+        && request.resource.data.rejected == false
+        && request.resource.data.coso == 'Chu Văn An'
+        && request.resource.data.isGuest == true
+        && request.resource.data.theme in ['light', 'dark']
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+      );
 
       // Admin tối cao bị khoá; admin thường không hạ/xoá admin khác.
       // Người dùng chỉ sửa tên/avatar/giao diện của chính mình.
@@ -155,6 +188,13 @@ service cloud.firestore {
             && (resource.data.role != 'admin' || isHardAdminSelf()));
     }
 
+    /* ---------- Danh sách tài khoản Khách bị admin xoá ----------
+       Chỉ admin được khoá/mở khoá; chính uid đó đọc được để tự chặn tạo lại. */
+    match /blockedUsers/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
     /* ---------- Siêu dữ liệu (cây Khoa → Khóa → Lớp) ---------- */
     // Chỉ đọc 1 document nhỏ thay vì quét toàn bộ collection students.
     match /meta/{id} {
@@ -214,8 +254,11 @@ service cloud.firestore {
         && request.resource.data.nguoiNhap is string
         && request.resource.data.nguoiNhap.size() <= 60
         && request.resource.data.nguoiNhapEmail is string
-        && request.auth.token.email is string
-        && request.resource.data.nguoiNhapEmail == request.auth.token.email
+        // Google: email phải khớp token. Khách (Anonymous): để trống.
+        && (isAnonymous()
+              ? request.resource.data.nguoiNhapEmail == ''
+              : (request.auth.token.email is string
+                 && request.resource.data.nguoiNhapEmail == request.auth.token.email))
         && request.resource.data.createdAt == request.time
         && request.resource.data.year is int
         && request.resource.data.month is int
