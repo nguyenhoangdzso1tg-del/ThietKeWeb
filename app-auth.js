@@ -29,6 +29,12 @@ export const ROLE_LABEL = {
 /* Tài khoản Khách: cùng một tên → cùng một email ảo → cùng một uid.
    Email được tạo tự động từ tên; người dùng không cần nhập Gmail. */
 export const GUEST_COSO = "Chu Văn An";
+export const GUEST_COSOS = ["Chu Văn An", "Mạc Cửu"];
+
+export function normalizeGuestCoso(value) {
+  const v = String(value || "").trim();
+  return GUEST_COSOS.includes(v) ? v : GUEST_COSO;
+}
 
 export function isGuestEmail(email) {
   return /^g_[A-Za-z0-9_-]+@guest\.local$/i.test(String(email || "").trim());
@@ -153,6 +159,7 @@ export async function loadProfile(user, options = {}) {
   if (!create) return null;
 
   const isGuest = isGuestEmail(user.email);
+  const guestCoso = normalizeGuestCoso(options.guestCoso);
 
   // Admin có thể xoá tài khoản Khách. Nếu uid đã bị khoá, không tạo lại hồ sơ.
   if (isGuest) {
@@ -187,7 +194,7 @@ export async function loadProfile(user, options = {}) {
     role: "user",
     approved: isGuest,
     rejected: false,
-    coso: isGuest ? GUEST_COSO : "",
+    coso: isGuest ? guestCoso : "",
     ...(isGuest ? { isGuest: true } : {}),
     theme: getTheme(),
     createdAt: serverTimestamp(),

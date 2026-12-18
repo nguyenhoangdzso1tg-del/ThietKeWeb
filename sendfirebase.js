@@ -6,6 +6,7 @@ import {
   getDocs,
   query,
   where,
+  documentId,
   writeBatch,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -66,22 +67,53 @@ function parseDateOnly(s) {
   return dt;
 }
 
-// Kiểm tra trùng với dữ liệu ĐÃ GỬI trong cùng ngày (1 truy vấn coso+ngay).
-export async function hasSentViolation({ coso, ngay, maSV, buoi }) {
+// ⭐ Kiểm tra trùng THÔNG MINH: chỉ cảnh báo khi trùng ĐÚNG loại vi phạm
+// Ví dụ: Bạn A đã có "Mang dép" → Nhập "Mang dép" lại → CẢNHbáo
+//        Bạn A đã có "Mang dép" → Nhập "Đi trễ" → KHÔNG cảnh báo
+export async function hasSentViolation({ coso, ngay, maSV, buoi, violations = [] }) {
   if (!coso || !ngay || !maSV) return false;
+  
+  // ⭐ Parse violations thành mảng để so sánh
+  const checkViolations = Array.isArray(violations) 
+    ? violations 
+    : String(violations || "").split(",").map(v => v.trim()).filter(Boolean);
+  
+  if (checkViolations.length === 0) return false; // Không có vi phạm nào để kiểm tra
+  
   const snap = await getDocs(
     query(
       collection(db, "violations"),
       where("coso", "==", coso),
-      where("ngay", "==", ngay)
+      where("ngay", "==", ngay),
+      where("maSV", "==", maSV) // ⭐ Thêm filter theo maSV để giảm dữ liệu tải
     )
   );
+  
   const b = normalizeBuoi(buoi);
-  return snap.docs.some((d) => {
-    const v = d.data() || {};
-    return String(v.maSV || "") === String(maSV) &&
-      normalizeBuoi(v.buoi) === b;
-  });
+  
+  // ⭐ Kiểm tra xem có vi phạm nào TRÙNG ĐÚNG loại không
+  for (const doc of snap.docs) {
+    const v = doc.data() || {};
+    
+    // Kiểm tra cùng buổi
+    if (normalizeBuoi(v.buoi) !== b) continue;
+    
+    // Parse vi phạm đã lưu
+    const existingViolations = String(v.vipham || "")
+      .split(",")
+      .map(vp => vp.trim().toLowerCase())
+      .filter(Boolean);
+    
+    // Kiểm tra có vi phạm nào trùng không
+    for (const checkVP of checkViolations) {
+      const normalized = checkVP.trim().toLowerCase();
+      if (existingViolations.includes(normalized)) {
+        return true; // Tìm thấy vi phạm trùng
+      }
+    }
+  }
+  
+  return false; // Không có vi phạm nào trùng
 }
 
 export async function sendViolations(violationList) {
@@ -102,37 +134,40 @@ export async function sendViolations(violationList) {
     const chunk = violationList.slice(0, BATCH);
     const batch = writeBatch(db);
 
+    // Chuẩn bị id + ngày cho cả lô trước khi kiểm tra trùng.
+    const prepared = [];
+    for (let i = 0; i < chunk.length; i++) {
+      const v = chunk[i];
+      const ngay = String(v["Ngày"] || "").trim();
+      let dt;
+      try {
+        dt = parseDateOnly(ngay);
+      } catch (e) {
+        throw new Error("Dòng thứ " + (rowIndex + i + 1) + ": " + e.message);
+      }
+      const id = String(v.id || "").trim() || makeId();
+      v.id = id; // giữ lại để lần gửi sau không đổi id
+      prepared.push({ v, ngay, dt, id });
+    }
+
     // Nếu id đã tồn tại (lần gửi trước commit xong nhưng chưa kịp xóa local),
     // bỏ qua để không ghi đè/không bị rules update (chỉ admin) chặn.
+    // Chỉ đọc đúng các id sắp ghi (tối đa 30 id/truy vấn), thay vì đọc cả ngày.
     const existingIds = new Set();
-    const dayKeys = new Set(
-      chunk.map((v) => String(v["Ngày"] || "").trim()).filter(Boolean)
-    );
-    for (const ngay of dayKeys) {
+    for (let i = 0; i < prepared.length; i += 30) {
+      const ids = prepared.slice(i, i + 30).map((p) => p.id);
       const snap = await getDocs(
         query(
           collection(db, "violations"),
           where("coso", "==", profile.coso),
-          where("ngay", "==", ngay)
+          where(documentId(), "in", ids)
         )
       );
       snap.forEach((d) => existingIds.add(d.id));
     }
 
     let pendingWrites = 0;
-    let offset = 0;
-    for (const v of chunk) {
-      const ngay = String(v["Ngày"] || "").trim();
-      let dt;
-      try {
-        dt = parseDateOnly(ngay);
-      } catch (e) {
-        throw new Error("Dòng thứ " + (rowIndex + offset + 1) + ": " + e.message);
-      }
-      offset++;
-
-      const id = String(v.id || "").trim() || makeId();
-      v.id = id; // giữ lại để lần gửi sau không đổi id
+    for (const { v, ngay, dt, id } of prepared) {
       if (existingIds.has(id)) continue;
 
       const buoi = normalizeBuoi(v["Buổi"]);

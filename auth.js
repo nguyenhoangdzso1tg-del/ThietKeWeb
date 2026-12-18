@@ -1,7 +1,7 @@
 /* =========================================================
    ĐĂNG NHẬP GOOGLE + CHỜ ADMIN DUYỆT
    ========================================================= */
-import { auth, googleProvider, db } from "./firebase.js";
+import { auth, googleProvider } from "./firebase.js";
 import {
   signInWithPopup,
   signInWithEmailAndPassword,
@@ -11,26 +11,20 @@ import {
   signOut
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
 import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  setDoc,
-  serverTimestamp
-} from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import {
   loadProfile,
   applyTheme,
   getTheme,
   cacheProfile,
   DEFAULT_AVATAR,
   logout,
-  isGuestEmail
+  isGuestEmail,
+  normalizeGuestCoso
 } from "./app-auth.js";
 
 const googleBtn = document.getElementById("googleBtn");
 const guestBtn = document.getElementById("guestBtn");
 const guestName = document.getElementById("guestName");
+const guestCosoEl = document.getElementById("guestCoso");
 const guestSaved = document.getElementById("guestSaved");
 const guestSavedList = document.getElementById("guestSavedList");
 const loginView = document.getElementById("loginView");
@@ -136,6 +130,7 @@ function showPending(profile) {
 let routing = false;
 let lastUser = null;
 let guestDisplayName = ""; // tên nhập ở nút "Vào nhanh bằng tài khoản Khách"
+let guestCosoChoice = "";  // cơ sở khách chọn khi tạo tài khoản lần đầu
 
 async function routeUser(user, forceRefresh) {
   if (routing) return;
@@ -162,7 +157,19 @@ async function routeUser(user, forceRefresh) {
       }
     }
 
-    const profile = await loadProfile(user, { create: true });
+    // Chỉ dùng cơ sở đã chọn cho tài khoản Khách sắp tạo mới; tài khoản đã
+    // tồn tại giữ nguyên cơ sở cũ (loadProfile trả về hồ sơ sẵn có).
+    const guestUser = isGuestEmail(user.email);
+    const guestCoso = guestUser ? guestCosoChoice : "";
+
+    const profile = await loadProfile(user, { create: true, guestCoso });
+    if (guestUser && guestCoso) guestCosoChoice = "";
+
+    // Tài khoản Khách bị admin xoá/khoá: bỏ gợi ý đã lưu trên máy này.
+    if (guestUser && profile && profile.rejected === true) {
+      removeGuestRecord({ uid: user.uid, email: user.email, name: profile.displayName || guestDisplayName });
+      renderSavedGuests(loadLocalGuests());
+    }
 
     if (profile && profile.approved === true && profile.rejected !== true) {
       cacheProfile(profile);
@@ -240,12 +247,38 @@ googleBtn.addEventListener("click", async () => {
 });
 
 /* ---------- Đăng nhập nhanh bằng tài khoản Khách (chỉ cần tên) ----------
-   Cùng một tên → cùng một email ảo → cùng một uid Firebase Auth.
-   Password dùng chung, chỉ để phân biệt khách với tài khoản Google. */
-const GUEST_PASSWORD = "Guest@12345";
+   Mỗi lần tạo mới: email ảo + mật khẩu ngẫu nhiên, lưu riêng trong localStorage
+   của thiết bị này (vp_guests). Không lưu danh sách công khai trên Firestore,
+   nên máy khác không thấy và không vào được tài khoản Khách của máy này. */
+const GUEST_STORAGE_KEY = "vp_guests";
+const GUEST_PASSWORD_LEGACY = "Guest@12345";
 
-function guestEmail(name) {
-  // Hash 64-bit của tên (UTF-8) → email ngắn, cùng tên luôn ra cùng email.
+let guestBtnOldHtml = null;
+
+function normalizeGuestName(rawName) {
+  return String(rawName || "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function randomHex(bytesLen) {
+  const bytes = new Uint8Array(bytesLen);
+  if (window.crypto && window.crypto.getRandomValues) {
+    window.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytesLen; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function makeGuestCredentials() {
+  return {
+    email: "g_" + randomHex(8) + "@guest.local",
+    password: "Gk!" + randomHex(12)
+  };
+}
+
+// Tài khoản Khách kiểu cũ (tên → email cố định, mật khẩu dùng chung): chỉ dùng
+// để vào lại các gợi ý đã lưu từ trước.
+function legacyGuestEmail(name) {
   const bytes = new TextEncoder().encode(name);
   let h1 = 0x811c9dc5;
   let h2 = 0x01000193;
@@ -261,14 +294,59 @@ function guestEmail(name) {
   );
 }
 
-function rememberGuest(g) {
+function loadLocalGuests() {
   try {
-    const raw = localStorage.getItem("vp_guests");
+    const raw = localStorage.getItem(GUEST_STORAGE_KEY);
     const arr = raw ? JSON.parse(raw) : [];
-    const next = Array.isArray(arr) ? arr.filter((x) => x && x.name !== g.name) : [];
-    next.push(g);
-    localStorage.setItem("vp_guests", JSON.stringify(next.slice(-30)));
+    return Array.isArray(arr)
+      ? arr.filter((g) => g && typeof g.name === "string" && g.name.trim())
+      : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function writeLocalGuests(list) {
+  try {
+    localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(list.slice(-30)));
   } catch (e) {}
+}
+
+function saveGuestRecord(record) {
+  const name = String(record.name || "").trim().replace(/\s+/g, " ");
+  const key = normalizeGuestName(name);
+  const next = loadLocalGuests().filter((g) => {
+    if (record.uid && g.uid === record.uid) return false;
+    if (record.email && g.email === record.email) return false;
+    return normalizeGuestName(g.name) !== key;
+  });
+  next.push({
+    uid: record.uid || "",
+    name,
+    email: record.email || "",
+    password: record.password || "",
+    coso: record.coso || "",
+    createdAt: record.createdAt || Date.now()
+  });
+  writeLocalGuests(next);
+  return next;
+}
+
+function removeGuestRecord(record) {
+  const key = normalizeGuestName(record && record.name);
+  const next = loadLocalGuests().filter((g) => {
+    if (record && record.uid && g.uid === record.uid) return false;
+    if (record && record.email && g.email === record.email) return false;
+    if (key && normalizeGuestName(g.name) === key) return false;
+    return true;
+  });
+  writeLocalGuests(next);
+  return next;
+}
+
+function findLocalGuestByName(name) {
+  const key = normalizeGuestName(name);
+  return loadLocalGuests().find((g) => normalizeGuestName(g.name) === key) || null;
 }
 
 function renderSavedGuests(list) {
@@ -286,41 +364,108 @@ function renderSavedGuests(list) {
       btn.type = "button";
       btn.className = "guest-saved-btn";
       btn.textContent = g.name;
-      btn.title = "Vào nhanh với tên " + g.name;
-      btn.addEventListener("click", () => enterGuest(g.name));
+      btn.title = "Vào lại tài khoản Khách " + g.name + (g.coso ? " (" + g.coso + ")" : "");
+      btn.addEventListener("click", () => enterSavedGuest(g));
       guestSavedList.appendChild(btn);
     });
   guestSaved.classList.remove("hidden");
 }
 
-async function loadSavedGuests() {
-  // Nếu đọc được Firestore thì dùng danh sách chung làm nguồn đúng.
-  try {
-    const snap = await getDocs(collection(db, "guestAccounts"));
-    const map = new Map();
-    snap.forEach((d) => {
-      const g = d.data() || {};
-      const name = String(g.name || g.displayName || "").trim();
-      if (name) map.set(name, { name, uid: d.id, email: g.email || "" });
-    });
-    renderSavedGuests([...map.values()]);
-    return;
-  } catch (e) {
-    console.warn("Không tải được danh sách Khách từ Firestore:", e);
-  }
+function loadSavedGuests() {
+  renderSavedGuests(loadLocalGuests());
+}
 
-  // Dự phòng khi chưa publish rules: dùng danh sách đã lưu trên trình duyệt.
+function setGuestBtnBusy(busy, text) {
+  if (!guestBtn) return;
+  if (guestBtnOldHtml == null) guestBtnOldHtml = guestBtn.innerHTML;
+  guestBtn.disabled = busy;
+  guestBtn.innerHTML = busy
+    ? '<span class="spinner" aria-hidden="true"></span> ' + text
+    : guestBtnOldHtml;
+}
+
+function showGuestAuthError(e) {
+  console.error(e);
+  guestDisplayName = "";
+  guestCosoChoice = "";
+  const code = e && e.code ? e.code : "";
+  if (code === "auth/operation-not-allowed") {
+    setMsg(
+      "Chưa bật đăng nhập Email/Password. Vào Firebase Console → Authentication → " +
+        "Sign-in method → bật Email/Password, rồi thử lại.",
+      "error"
+    );
+  } else if (code === "auth/user-disabled") {
+    setMsg("Tài khoản Khách này đã bị khoá. Nhập tên khác để tạo tài khoản mới.", "error");
+  } else {
+    setMsgPlain("Không vào được bằng tài khoản Khách: " + (code || "không rõ mã lỗi") + ".", "error");
+  }
+}
+
+async function enterSavedGuest(g) {
+  setMsg("");
+  setGuestBtnBusy(true, "Đang vào...");
+  guestDisplayName = g.name;
+  guestCosoChoice = normalizeGuestCoso(g.coso || (guestCosoEl ? guestCosoEl.value : ""));
+
   try {
-    const raw = localStorage.getItem("vp_guests");
-    const arr = raw ? JSON.parse(raw) : [];
-    renderSavedGuests(Array.isArray(arr) ? arr.filter((g) => g && g.name) : []);
-  } catch (e) {}
+    if (auth.currentUser) await signOut(auth);
+
+    const email = g.email || legacyGuestEmail(g.name);
+    const password = g.password || GUEST_PASSWORD_LEGACY;
+    let cred;
+    try {
+      cred = await signInWithEmailAndPassword(auth, email, password);
+    } catch (e) {
+      const code = e && e.code ? e.code : "";
+      if (
+        code === "auth/invalid-login-credentials" ||
+        code === "auth/invalid-credential" ||
+        code === "auth/wrong-password" ||
+        code === "auth/user-not-found" ||
+        code === "auth/invalid-email"
+      ) {
+        // Tài khoản cũ không còn dùng được (admin đã xoá / dữ liệu hỏng):
+        // bỏ gợi ý này để người dùng tạo tài khoản Khách mới.
+        removeGuestRecord(g);
+        renderSavedGuests(loadLocalGuests());
+        guestDisplayName = "";
+        guestCosoChoice = "";
+        setMsg(
+          "Tài khoản Khách “" + g.name + "” không còn dùng được trên thiết bị này. Nhập tên để tạo tài khoản mới.",
+          "error"
+        );
+        return false;
+      }
+      throw e;
+    }
+
+    await updateProfile(cred.user, { displayName: g.name });
+
+    // Lưu lại (và bổ sung mật khẩu nếu là bản ghi cũ) để lần sau vào nhanh.
+    saveGuestRecord({
+      uid: cred.user.uid,
+      name: g.name,
+      email,
+      password,
+      coso: g.coso || guestCosoChoice
+    });
+    renderSavedGuests(loadLocalGuests());
+
+    await routeUser(cred.user, true);
+    return true;
+  } catch (e) {
+    showGuestAuthError(e);
+    return false;
+  } finally {
+    setGuestBtnBusy(false);
+  }
 }
 
 async function enterGuest(rawName) {
   const name = String(rawName || "").trim().replace(/\s+/g, " ");
   if (!name) {
-    setMsg("Nhập tên của bạn để vào bằng tài khoản Khách.", "error");
+    setMsg("Nhập tên của bạn để tạo / vào tài khoản Khách.", "error");
     guestName.focus();
     return false;
   }
@@ -330,84 +475,40 @@ async function enterGuest(rawName) {
     return false;
   }
 
+  // Cùng tên trên chính thiết bị này → vào lại tài khoản đã tạo trước đó.
+  const saved = findLocalGuestByName(name);
+  if (saved) return enterSavedGuest(saved);
+
   setMsg("");
-  guestBtn.disabled = true;
-  const old = guestBtn.innerHTML;
-  guestBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Đang vào...';
+  setGuestBtnBusy(true, "Đang tạo tài khoản...");
   guestDisplayName = name;
+  const campus = normalizeGuestCoso(guestCosoEl ? guestCosoEl.value : "");
+  guestCosoChoice = campus;
 
   try {
     if (auth.currentUser) await signOut(auth);
 
-    const email = guestEmail(name);
-    let cred;
-    try {
-      // Tên mới → tạo tài khoản. Firebase sẽ trả email-already-in-use nếu
-      // tên này đã có từ trước → khi đó đăng nhập vào chính uid cũ.
-      cred = await createUserWithEmailAndPassword(auth, email, GUEST_PASSWORD);
-    } catch (e) {
-      const code = e && e.code ? e.code : "";
-      if (code === "auth/email-already-in-use") {
-        cred = await signInWithEmailAndPassword(auth, email, GUEST_PASSWORD);
-      } else {
-        throw e;
-      }
-    }
-
+    const { email, password } = makeGuestCredentials();
+    const cred = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName: name });
 
-    // Nếu admin đã xoá tài khoản Khách này, không ghi lại vào danh sách nút.
-    let banned = false;
-    try {
-      banned = (await getDoc(doc(db, "blockedUsers", cred.user.uid))).exists();
-    } catch (e) {
-      console.warn("Không kiểm tra được trạng thái khoá của Khách:", e);
-    }
-
-    if (!banned) {
-      // Lưu tên vào danh sách dùng chung (và cache local nếu chưa publish rules).
-      try {
-        await setDoc(doc(db, "guestAccounts", cred.user.uid), {
-          uid: cred.user.uid,
-          name,
-          displayName: name,
-          email: cred.user.email || email,
-          updatedAt: serverTimestamp()
-        });
-      } catch (e) {
-        console.warn("Không lưu được tên vào danh sách Khách:", e);
-      }
-      rememberGuest({ name, uid: cred.user.uid, email: cred.user.email || email });
-    }
+    // Lưu tài khoản Khách vào riêng thiết bị này (không ghi danh sách công khai).
+    saveGuestRecord({
+      uid: cred.user.uid,
+      name,
+      email: cred.user.email || email,
+      password,
+      coso: campus
+    });
+    renderSavedGuests(loadLocalGuests());
 
     await routeUser(cred.user, true);
     return true;
   } catch (e) {
-    console.error(e);
-    guestDisplayName = "";
-    const code = e && e.code ? e.code : "";
-    if (
-      code === "auth/email-already-in-use" ||
-      code === "auth/invalid-login-credentials" ||
-      code === "auth/invalid-credential" ||
-      code === "auth/wrong-password"
-    ) {
-      setMsg("Tên này đã có tài khoản nhưng mật khẩu không khớp. Liên hệ admin.", "error");
-    } else if (code === "auth/operation-not-allowed") {
-      setMsg(
-        "Chưa bật đăng nhập Email/Password. Vào Firebase Console → Authentication → " +
-        "Sign-in method → bật Email/Password, rồi thử lại.",
-        "error"
-      );
-    } else if (code === "auth/invalid-email") {
-      setMsg("Tên này không tạo được tài khoản Khách. Thử tên khác.", "error");
-    } else {
-      setMsgPlain("Không vào được bằng tài khoản Khách: " + (code || "không rõ mã lỗi") + ".", "error");
-    }
+    showGuestAuthError(e);
     return false;
   } finally {
-    guestBtn.disabled = false;
-    guestBtn.innerHTML = old;
+    setGuestBtnBusy(false);
   }
 }
 

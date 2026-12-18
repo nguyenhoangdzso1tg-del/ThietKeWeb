@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gán cơ sở cho dữ liệu cũ</title>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="theme.css">
@@ -29,6 +30,12 @@
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
     th, td { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; }
     th { background: #f1f5f9; }
+    html[data-theme="dark"] body { background: #0b1220; color: #e5edf7; }
+    html[data-theme="dark"] #log { background: #111c2e; color: #e5edf7; }
+    html[data-theme="dark"] .note { background: #1f1a10; border-color: #78350f; color: #fde68a; }
+    html[data-theme="dark"] th { background: #111c2e; }
+    html[data-theme="dark"] th, html[data-theme="dark"] td { border-color: #25324a; }
+    html[data-theme="dark"] button:disabled { background: #334155; }
   </style>
   <script src="ui.js"></script>
 </head>
@@ -159,6 +166,7 @@
       } catch (e) {
         console.error(e);
         log("LỖI: " + (e.message || e), "err");
+      } finally {
         btn.disabled = false;
       }
     };

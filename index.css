@@ -71,9 +71,27 @@
 /* Đổi ảnh đại diện — nút hồ sơ */
 #doorBtn {
   background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 60%, var(--primary-dark) 100%);
-  overflow: hidden;
+  overflow: visible;
 }
-#doorBtn img { display: block; }
+#doorBtn img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  object-fit: cover;
+}
+#doorBtn::after {
+  content: "";
+  position: absolute;
+  width: 25px;
+  height: 22px;
+  top: -9px;
+  right: -3px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 64'%3E%3Cpath d='M12 42C14 24 28 9 48 10c9 0 16 4 18 11-8-2-14 2-17 9-2 4-3 8-3 12z' fill='%23dc2626'/%3E%3Cpath d='M20 35c4-12 13-20 25-21-9 5-17 13-20 24z' fill='%23ef4444' opacity='.6'/%3E%3Cpath d='M8 40c14-5 28-5 42-1l2 10c-14-5-29-5-44-1z' fill='%23fff' stroke='%23e2e8f0' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='63' cy='20' r='8.5' fill='%23fff' stroke='%23e2e8f0' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.28));
+  transform: rotate(4deg);
+}
 /* ===== ĐIỆN THOẠI: nút 3 gạch ☰ góc phải, bấm mới hiện 3 icon ===== */
 @media (max-width: 767.98px) {
   /* che 3 icon, chỉ hiện khi mở menu */
@@ -178,4 +196,9 @@
   border-color: var(--rank-bronze-border);
   background: var(--rank-bronze-bg);
   color: var(--rank-bronze);
+}
+
+/* Điện thoại: khoá nút bên ngoài đã là kính thường; chỉ hồ sơ có nón Giáng sinh */
+@media (max-width: 767.98px) {
+  #doorBtn::after { display: none; }
 }

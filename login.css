@@ -179,6 +179,7 @@ html[data-theme="dark"] .google-btn {
   border-color: var(--primary);
   box-shadow: var(--focus);
 }
+.guest-label-gap { margin-top: 12px; }
 
 .guest-btn {
   width: 100%;

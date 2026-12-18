@@ -6,6 +6,7 @@ const ASSETS = [
   "./",
   "./index.html",
   "./index.css",
+  "./ice-sound.js",
   "./index-auth.js",
   "./index-main.js",
   "./index-ranking.js",
@@ -37,7 +38,9 @@ const ASSETS = [
   "./firebase.js",
   "./sendfirebase.js",
   "./list.js",
-  "./script.js",
+  "./script-improved.js",
+  "./presence.js",
+  "./realtime-sync.js",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
@@ -78,8 +81,26 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+// Chỉ cache static từ CDN trong whitelist (Firebase SDK + SheetJS).
+// Các origin khác (API Firebase…) phải đi thẳng, không lưu vào Cache Storage.
+const CACHEABLE_CDN_HOSTS = new Set([
+  "www.gstatic.com",
+  "cdnjs.cloudflare.com"
+]);
+
+function isCacheableOrigin(url) {
+  return url.origin === location.origin || CACHEABLE_CDN_HOSTS.has(url.hostname);
+}
+
 function putIfCacheable(request, res) {
   if (!res) return;
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return;
+  }
+  if (!isCacheableOrigin(url)) return;
   // Chỉ cache phản hồi thành công; bỏ qua opaque/redirect.
   if (res.ok && (res.type === "basic" || res.type === "cors")) {
     const copy = res.clone();
@@ -148,7 +169,10 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // CDN: stale-while-revalidate (Firebase / SheetJS…). Icon đã dùng SVG inline.
+  // CDN trong whitelist / cùng origin: stale-while-revalidate.
+  // Origin khác (API Firebase, auth…) không chặn, không cache.
+  if (!isCacheableOrigin(url)) return;
+
   e.respondWith(
     caches.match(req).then((cached) => {
       const network = fetch(req)

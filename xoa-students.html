@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Xóa toàn bộ sinh viên</title>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="theme.css">
@@ -20,6 +21,9 @@
     }
     .ok { color: #059669; }
     .err { color: #dc2626; }
+    html[data-theme="dark"] body { background: #0b1220; color: #e5edf7; }
+    html[data-theme="dark"] #log { background: #111c2e; color: #e5edf7; }
+    html[data-theme="dark"] button:disabled { background: #334155; }
   </style>
   <script src="ui.js"></script>
 </head>
@@ -33,6 +37,7 @@
   <script type="module">
     import { db } from "./firebase.js";
     import { requireApproved } from "./app-auth.js";
+    import { rebuildStudentTree } from "./student-data.js";
     import {
       collection, getDocs, writeBatch, doc
     } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -71,26 +76,29 @@
 
         if (ids.length === 0) {
           log("Không còn SV nào.", "ok");
-          return;
-        }
-
-        const BATCH = 400;
-        let done = 0;
-        for (let i = 0; i < ids.length; i += BATCH) {
-          const chunk = ids.slice(i, i + BATCH);
-          const batch = writeBatch(db);
-          for (const id of chunk) {
-            batch.delete(doc(db, "students", id));
+        } else {
+          const BATCH = 400;
+          let done = 0;
+          for (let i = 0; i < ids.length; i += BATCH) {
+            const chunk = ids.slice(i, i + BATCH);
+            const batch = writeBatch(db);
+            for (const id of chunk) {
+              batch.delete(doc(db, "students", id));
+            }
+            await batch.commit();
+            done += chunk.length;
+            log("Đã xóa: " + done + " / " + ids.length);
           }
-          await batch.commit();
-          done += chunk.length;
-          log("Đã xóa: " + done + " / " + ids.length);
+          log("XONG. Collection students đã trống.", "ok");
+          log("Bước tiếp: mở upload-students.html và upload file JSON mới.", "ok");
         }
-        log("XONG. Collection students đã trống.", "ok");
-        log("Bước tiếp: mở upload-students.html và upload file JSON mới.", "ok");
+        log("Đang cập nhật cây khoa/khóa/lớp (meta/studentTree)...");
+        await rebuildStudentTree(); // xóa cache tìm kiếm/lớp cũ + cây khớp dữ liệu mới
+        log("Đã cập nhật cây khoa/khóa/lớp.", "ok");
       } catch (e) {
         console.error(e);
         log("LỖI: " + (e.message || e), "err");
+      } finally {
         btn.disabled = false;
       }
     };

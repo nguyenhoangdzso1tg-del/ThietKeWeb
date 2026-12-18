@@ -31,7 +31,7 @@
 
     <!-- ===== CHƯA ĐĂNG NHẬP ===== -->
     <div id="loginView">
-      <p class="sub">Đăng nhập bằng Google (cần admin duyệt) hoặc vào nhanh với tên của bạn.</p>
+      <p class="sub">Đăng nhập bằng Google (cần admin duyệt) hoặc tạo tài khoản Khách ngay trên thiết bị này.</p>
 
       <button type="button" class="google-btn" id="googleBtn">
         <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -53,18 +53,26 @@
       <div class="guest-box">
         <label class="guest-label" for="guestName">Tên của bạn</label>
         <input id="guestName" class="guest-input" type="text" maxlength="60"
-               placeholder="Nhập tên để vào nhanh" autocomplete="name">
+               placeholder="Nhập tên để tạo / vào tài khoản Khách" autocomplete="name">
+        <label class="guest-label guest-label-gap" for="guestCoso">Cơ sở</label>
+        <select id="guestCoso" class="guest-input">
+          <option value="Chu Văn An">Chu Văn An</option>
+          <option value="Mạc Cửu">Mạc Cửu</option>
+        </select>
         <button type="button" class="guest-btn" id="guestBtn">
-          Vào nhanh bằng tài khoản Khách
+          Tạo / vào tài khoản Khách
         </button>
         <p class="note">
-          Cùng một tên sẽ là cùng một tài khoản. Không cần Gmail, không cần admin duyệt.
-          Chức vụ <b>Người dùng</b>, cơ sở mặc định <b>Chu Văn An</b>.
+          Tạo là vào ngay, không cần Gmail, không cần admin duyệt; quyền như
+          <b>Người dùng</b> (xem và ghi vi phạm bình thường). Tài khoản Khách được lưu
+          riêng trên <b>thiết bị này</b> — chỉ thiết bị này thấy gợi ý để vào lại sau khi
+          đăng xuất, máy khác không thấy và không vào được. Cơ sở chọn ở trên dùng khi
+          tạo mới (tài khoản đã có giữ nguyên cơ sở cũ; muốn đổi cơ sở nhờ admin).
         </p>
       </div>
 
       <div id="guestSaved" class="guest-saved hidden">
-        <div class="guest-label">Tài khoản Khách đã tạo — bấm để vào nhanh:</div>
+        <div class="guest-label">Tài khoản Khách đã tạo trên thiết bị này — bấm để vào lại:</div>
         <div id="guestSavedList" class="guest-saved-list"></div>
       </div>
     </div>

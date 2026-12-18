@@ -60,12 +60,12 @@ function init(profile) {
 
     const role = current.role || "user";
     roleBadge.className = "badge role " + role;
-    roleBadge.innerHTML =
-      window.appIcon(
-        role === "admin" ? "user-shield" : role === "manager" ? "user-tie" : "user"
-      ) +
-      " " +
-      (ROLE_LABEL[role] || role);
+    roleBadge.innerHTML = window.appIcon(
+      role === "admin" ? "user-shield" : role === "manager" ? "user-tie" : "user"
+    );
+    roleBadge.appendChild(
+      document.createTextNode(" " + (ROLE_LABEL[role] || "Người dùng"))
+    );
 
     if (isAdmin(current)) {
       adminBox.style.display = "";

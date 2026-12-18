@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Upload danh sách SV lên Firebase (chạy 1 lần)</title>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="theme.css">
@@ -23,6 +24,9 @@
     }
     .ok { color: #059669; }
     .err { color: #dc2626; }
+    html[data-theme="dark"] body { background: #0b1220; color: #e5edf7; }
+    html[data-theme="dark"] #log { background: #111c2e; color: #e5edf7; }
+    html[data-theme="dark"] button:disabled { background: #334155; }
   </style>
   <script src="ui.js"></script>
 </head>
@@ -38,7 +42,7 @@
   <script type="module">
     import { db } from "./firebase.js";
     import { requireApproved } from "./app-auth.js";
-    import { makeSearchTokens, invalidateSearchIndex } from "./student-data.js";
+    import { makeSearchTokens, rebuildStudentTree } from "./student-data.js";
     import {
       doc,
       writeBatch
@@ -124,12 +128,14 @@
           log("Đã ghi: " + done + " / " + list.length);
         }
 
-        invalidateSearchIndex(); // lần tìm tiếp theo sẽ đọc lại danh sách mới
+        log("Đang cập nhật cây khoa/khóa/lớp (meta/studentTree)...");
+        await rebuildStudentTree(); // đồng thời xóa cache tìm kiếm/lớp cũ
         log("XONG. Upload thành công " + list.length + " SV.", "ok");
         log("Có thể đóng trang này. Không cần chạy lại trừ khi đổi JSON lớn.", "ok");
       } catch (e) {
         console.error(e);
         log("LỖI: " + (e.message || e), "err");
+      } finally {
         btn.disabled = false;
       }
     };

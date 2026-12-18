@@ -2,6 +2,7 @@
    BẢNG XẾP HẠNG NGƯỜI NHẬP (tách khỏi index.html)
    ========================================================= */
 import { db } from "./firebase.js";
+import { canManage, getCachedProfile } from "./app-auth.js";
 import {
   collection,
   getDocs,
@@ -12,6 +13,13 @@ import {
   startAfter
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
+// Bảng xếp hạng chỉ dành cho admin/quản lí: người dùng thường không mở được
+// để khỏi phát sinh thêm lượt đọc collection violations.
+function canViewRanking() {
+  const profile = window.currentProfile || getCachedProfile();
+  return !!(profile && canManage(profile));
+}
+
 function rankCoso() {
   // Đọc tại thời điểm tải bảng xếp hạng (sau khi app-auth đã ghi localStorage).
   return localStorage.getItem("coso") || "Chu Văn An";
@@ -21,6 +29,7 @@ const RANK_CACHE_MS = 60 * 1000;
 
 let rankPeriod = "month"; // "week" | "month"
 let rankCache = null;
+let rankCacheKey = "";
 let rankCacheAt = 0;
 let rankLoading = false;
 
@@ -47,24 +56,27 @@ function currentWeekRange() {
 }
 
 async function loadRanking(force) {
+  if (!canViewRanking()) return;
   const listEl = document.getElementById("rankList");
   if (!listEl || rankLoading) return;
-  if (!force && rankCache && Date.now() - rankCacheAt < RANK_CACHE_MS) {
+
+  const rankingCoso = rankCoso();
+  const nowD = new Date();
+  const y = nowD.getFullYear();
+  const m = nowD.getMonth();
+  const monthKey = y + "-" + String(m + 1).padStart(2, "0");
+  const monthStart = monthKey + "-01";
+  const monthEnd = fmtDate(new Date(y, m + 1, 0));
+  const week = currentWeekRange();
+  const cacheKey = [rankingCoso, monthKey, week.start, week.end].join("|");
+
+  if (!force && rankCache && rankCacheKey === cacheKey && Date.now() - rankCacheAt < RANK_CACHE_MS) {
     renderRanking(rankCache);
     return;
   }
   rankLoading = true;
   listEl.innerHTML = '<div class="text-center text-gray-600 py-6">Đang tải...</div>';
   try {
-    const rankingCoso = rankCoso();
-    const nowD = new Date();
-    const y = nowD.getFullYear();
-    const m = nowD.getMonth();
-    const monthKey = y + "-" + String(m + 1).padStart(2, "0");
-    const monthStart = monthKey + "-01";
-    const monthEnd = fmtDate(new Date(y, m + 1, 0));
-    const week = currentWeekRange();
-
     // Chỉ đọc đúng khoảng ngày cần xếp hạng, đúng cơ sở (dùng index coso + ngay).
     const rangeStart = week.start < monthStart ? week.start : monthStart;
     const rangeEnd = week.end > monthEnd ? week.end : monthEnd;
@@ -121,6 +133,7 @@ async function loadRanking(force) {
     }
 
     rankCache = [...map.values()];
+    rankCacheKey = cacheKey;
     rankCacheAt = Date.now();
     renderRanking(rankCache);
   } catch (e) {
@@ -136,9 +149,12 @@ function renderRanking(list) {
   if (!el) return;
   const isMonth = rankPeriod === "month";
   const countKey = isMonth ? "countMonth" : "countWeek";
-  document.getElementById("rankNote").textContent = isMonth
-    ? "Xếp theo số dòng đã nhập. Hết tháng tự reset."
-    : "Xếp theo số dòng đã nhập. Hết tuần tự reset.";
+  const noteEl = document.getElementById("rankNote");
+  if (noteEl) {
+    noteEl.textContent = isMonth
+      ? "Xếp theo số dòng đã nhập. Hết tháng tự reset."
+      : "Xếp theo số dòng đã nhập. Hết tuần tự reset.";
+  }
 
   const sorted = list
     .map(x => ({ name: x.name, rows: x[countKey] || 0 }))
@@ -188,8 +204,10 @@ function renderRanking(list) {
 
 export function setRankPeriod(p) {
   rankPeriod = p;
-  document.getElementById("rankWeek").classList.toggle("active", p === "week");
-  document.getElementById("rankMonth").classList.toggle("active", p === "month");
+  const weekBtn = document.getElementById("rankWeek");
+  const monthBtn = document.getElementById("rankMonth");
+  if (weekBtn) weekBtn.classList.toggle("active", p === "week");
+  if (monthBtn) monthBtn.classList.toggle("active", p === "month");
   loadRanking(false);
 }
 
@@ -198,6 +216,7 @@ function onRankKey(e) {
 }
 
 export function openRanking() {
+  if (!canViewRanking()) return;
   const modal = document.getElementById("rankingModal");
   if (!modal) return;
   modal.classList.remove("hidden");

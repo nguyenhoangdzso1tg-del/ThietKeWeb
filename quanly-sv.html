@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quản lý danh sách sinh viên</title>  <link rel="stylesheet" href="tokens.css">
+  <title>Quản lý danh sách sinh viên</title>
+  <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="theme.css">
   <script src="theme-init.js"></script>
   <script src="icons.js"></script>
@@ -215,9 +216,8 @@
       removeStudentFromTree,
       removeClassFromTree
     } from "./student-data.js";
-
-    /* Trang quản lí sinh viên: chỉ admin và quản lí */
-    const profile = await requireApproved({ requireCoso: false, requireRole: ["admin", "manager"] });
+    /* ⭐ Trang quản lí sinh viên: CHỈ ADMIN (không cho quản lí nữa) */
+    const profile = await requireApproved({ requireCoso: false, requireRole: ["admin"] });
     if (!profile) {
       await new Promise(() => {});
     }

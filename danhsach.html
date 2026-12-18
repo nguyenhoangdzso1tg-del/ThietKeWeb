@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
-<head>  <meta charset="UTF-8">
+<head>
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="style.css">
@@ -98,31 +99,123 @@
     background: #fee2e2 !important;
   }
 
-  .btn-delete {
+  .row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .btn-delete,
+  .btn-edit {
     background: #ef4444;
     color: white;
     border: none;
     width: 36px;
     height: 36px;
     padding: 0;
-    border-radius: 0 !important;
+    border-radius: 8px !important;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     font-size: 13px;
+    line-height: 1;
   }
 
-  .btn-delete:hover {
-    background: #dc2626;
+  .btn-edit { background: #2563eb; line-height: 0; }
+  .btn-edit svg { width: 16px; height: 16px; display: block; }
+  .btn-delete:hover { background: #dc2626; }
+  .btn-edit:hover { background: #1d4ed8; }
+
+  /* ===== Modal sửa nhanh vi phạm (admin / quản lí) ===== */
+  .edit-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.55);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
   }
+  .edit-box {
+    box-sizing: border-box;
+    width: min(100%, 460px);
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    padding: 20px;
+    background: var(--theme-card, #fff);
+    color: var(--theme-text, #0f172a);
+    border: 1px solid var(--theme-border, #e2e8f0);
+    border-radius: var(--radius, 16px);
+    box-shadow: var(--shadow, 0 24px 60px rgba(15, 23, 42, 0.35));
+    font-family: inherit;
+  }
+  .edit-title { margin: 0 0 6px; font-size: 18px; font-weight: 700; }
+  .edit-info { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--theme-muted, #475569); }
+  .edit-label { display: block; margin: 12px 0 6px; font-size: 13px; font-weight: 600; }
+  .edit-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    font-family: inherit;
+    font-size: 14px;
+    border: 1px solid var(--theme-border, #cbd5e1);
+    border-radius: 12px;
+    background: var(--theme-input, #f8fafc);
+    color: var(--theme-text, #0f172a);
+  }
+  .edit-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .edit-chip {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 6px 12px;
+    border: 1px solid var(--theme-border, #cbd5e1);
+    border-radius: 999px;
+    background: var(--theme-input, #f8fafc);
+    color: var(--theme-text, #0f172a);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+  }
+  .edit-chip input { width: 16px; height: 16px; margin: 0; accent-color: #2563eb; cursor: pointer; }
+  .edit-chip.is-checked { border-color: #2563eb; background: rgba(37, 99, 235, 0.12); color: #1d4ed8; font-weight: 600; }
+  html[data-theme="dark"] .edit-chip.is-checked { color: #93c5fd; }
+  .edit-error { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: #dc2626; }
+  .edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  .edit-btn-cancel,
+  .edit-btn-save {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .edit-btn-cancel { border: 1px solid var(--theme-border, #cbd5e1); background: var(--theme-input, #f8fafc); color: var(--theme-text, #334155); }
+  .edit-btn-save { border: 1px solid #2563eb; background: #2563eb; color: #fff; }
+  .edit-btn-save:hover { background: #1d4ed8; }
+  .edit-btn-save:disabled { opacity: 0.6; cursor: default; }
 
   .empty {
     text-align: center;
     padding: 20px;
     color: #64748b;
   }
+/* ===== Bộ lọc & thao tác: mọi nút / ô chọn dùng chung một kích thước ===== */
 .filter-box {
+  --ctl-h: 44px;
+  --ctl-font: 14px;
+  --ctl-pad-x: 16px;
   margin-bottom: 20px;
   display: flex;
   justify-content: space-between;
@@ -141,112 +234,94 @@
   display: flex;
   gap: 10px;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
 }
-.action-menu {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-}
-.action-menu summary {
-  list-style: none;
-  min-height: 40px;
+.quick-range {
   display: inline-flex;
-  align-items: center;
-  padding: 8px 14px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Nút (kể cả <summary> của menu Thao tác): cùng chiều cao, cỡ chữ, padding */
+.filter-box .filter-btn,
+.filter-box .btn-confirm-delete,
+.filter-box .btn-cancel-select {
+  box-sizing: border-box;
+  height: var(--ctl-h);
+  min-height: var(--ctl-h);
+  margin: 0;
+  padding: 0 var(--ctl-pad-x);
+  font-family: inherit;
+  font-size: var(--ctl-font);
   font-weight: 600;
-  color: var(--text);
-  cursor: pointer;
-}
-.action-menu summary::-webkit-details-marker { display: none; }
-.action-menu[open] summary { border-bottom: 1px solid var(--border); }
-.action-menu-content {
-  display: flex;
-  flex-wrap: wrap;
+  line-height: 1;
+  border: none;
+  border-radius: 14px;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 10px;
+  white-space: nowrap;
 }
-.filter-btn {
-  margin-top: 0;
+.filter-box .filter-btn {
+  display: inline-flex;
   background: #2858c7;
-  color: white;
-  border: none;
-  padding: 10px 18px;
-  border-radius: 8px;
-  font-size: 14px;
+  color: #fff;
   cursor: pointer;
 }
+.filter-box .filter-btn:hover { background: #2a41b1; }
+.filter-box .filter-btn.gray { background: #245ca6; }
+.filter-box .filter-btn.gray:hover { background: #204983; }
+.filter-box .filter-btn.green { background: #059669; }
+.filter-box .filter-btn.green:hover { background: #047857; }
+.filter-box .filter-btn.red { background: #dc2626; }
+.filter-box .filter-btn.red:hover { background: #b91c1c; }
 
-.filter-btn:hover {
-  background: #2a41b1;
+/* Ô ngày / tháng / select: cùng chiều cao với nút */
+#filterDate,
+#filterMonth,
+.filter-box .filter-select {
+  box-sizing: border-box;
+  height: var(--ctl-h);
+  min-height: var(--ctl-h);
+  margin: 0;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: var(--ctl-font);
+  font-weight: 500;
+  border: 1px solid var(--theme-border, #cbd5e1);
+  border-radius: var(--soft-radius, 14px);
+  background: var(--theme-input, #fff);
+  color: var(--theme-text, #0f172a);
 }
+#filterDate,
+#filterMonth {
+  width: 170px;
+  flex: 0 0 170px;
+  padding: 0 12px;
+}
+#filterDate { min-width: 170px; }
+.filter-box .filter-select { width: 190px; max-width: 190px; }
 
-.filter-btn.gray {
-  background: #245ca6;
-}
-
-.filter-btn.gray:hover {
-  background: #204983;
-}
-
-/* Nút thùng rác & multi-delete */
-.btn-trash {
-  background: #ef4444;
-  color: white;
-  border: none;
-  padding: 10px 18px;
-  border-radius: 8px;
-  font-size: 14px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.btn-trash:hover {
-  background: #dc2626;
-}
-.btn-trash.active {
-  background: #b91c1c;
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.35);
-}
-
+#actionMenu > summary { list-style: none; cursor: pointer; }
+#actionMenu > summary::-webkit-details-marker { display: none; }
 .btn-confirm-delete {
-  background: #dc2626;
-  color: white;
-  border: none;
-  padding: 10px 18px;
-  border-radius: 8px;
-  font-size: 14px;
-  cursor: pointer;
   display: none;
-  align-items: center;
-  gap: 8px;
+  background: #dc2626;
+  color: #fff;
+  cursor: pointer;
 }
-.btn-confirm-delete:hover {
-  background: #b91c1c;
-}
-.btn-confirm-delete.show {
-  display: inline-flex;
-}
+.btn-confirm-delete:hover { background: #b91c1c; }
+.btn-confirm-delete.show { display: inline-flex; }
 
 .btn-cancel-select {
-  background: #64748b;
-  color: white;
-  border: none;
-  padding: 10px 18px;
-  border-radius: 8px;
-  font-size: 14px;
-  cursor: pointer;
   display: none;
-  align-items: center;
-  gap: 8px;
+  background: #64748b;
+  color: #fff;
+  cursor: pointer;
 }
-.btn-cancel-select:hover {
-  background: #475569;
-}
-.btn-cancel-select.show {
-  display: inline-flex;
-}
+.btn-cancel-select:hover { background: #475569; }
+.btn-cancel-select.show { display: inline-flex; }
 
 .col-select {
   width: 40px;
@@ -267,30 +342,12 @@
   display: none;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
-  color: #334155;
+  min-height: var(--ctl-h);
+  font-size: var(--ctl-font);
+  color: var(--theme-text, #334155);
 }
 #selectAllWrap.show {
   display: inline-flex;
-}
-
-/* Khối xóa cả tháng (admin) — có khoảng cách, gọn gàng */
-.month-delete-wrap {
-  display: none;
-  align-items: center;
-  gap: 8px;
-}
-#filterMonth {
-  padding: 10px 14px;
-  font-size: 15px;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  min-height: 44px;
-  box-sizing: border-box;
-}
-@media (max-width: 768px) {
-  #filterMonth { width: 100%; min-width: 0; }
-  .month-delete-wrap { flex-direction: column; align-items: stretch; width: 100%; }
 }
 
 /* ===== Thanh trên cùng (quay lại / hồ sơ / quản trị) ===== */
@@ -310,15 +367,29 @@
   flex-wrap: wrap;
 }
 .top-link {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 10px 14px;
-  border-radius: 8px;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
   background: #fff;
   border: 1px solid #cbd5e1;
   color: #334155;
   text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.topbar .back {
+  box-sizing: border-box;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
   font-size: 14px;
   font-weight: 600;
 }
@@ -341,10 +412,6 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
 @media (max-width: 768px) {
   body { padding: 14px; }
   h2 { font-size: 18px; margin: 12px 0 16px; }
-  .topbar { flex-direction: column; align-items: stretch; }
-  .topbar .btn,
-  .topbar-right,
-  .top-link { width: 100%; justify-content: center; }
 }
 </style>
   <script src="ui.js"></script>
@@ -368,9 +435,9 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
 <h2>Danh sách vi phạm — <span id="cosoTitle" style="color:#2563eb;">…</span></h2>
 <div class="filter-box">
   <div class="left">
-    <!-- Hàng 1: ngày + lọc nhanh -->
+    <!-- ⭐ Hàng 1: Lọc theo ngày (chính) -->
     <div class="filter-row">
-      <input type="date" id="filterDate">
+      <input type="date" id="filterDate" title="Chọn ngày để lọc">
       <button class="filter-btn" id="btnFilter">Lọc</button>
       <button class="filter-btn gray" id="btnClear">Tất cả</button>
       <div class="quick-range" role="group" aria-label="Lọc nhanh theo khoảng ngày">
@@ -380,7 +447,7 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
       </div>
     </div>
 
-    <!-- Hàng 2: lớp / loại vi phạm + menu Thao tác -->
+    <!-- ⭐ Hàng 2: Lọc chi tiết (lớp + vi phạm) - Làm việc CÙNG với ngày đã chọn -->
     <div class="filter-row">
       <select id="filterLop" class="filter-select" aria-label="Lọc theo lớp">
         <option value="">Tất cả lớp</option>
@@ -396,32 +463,36 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
         <option value="Vắng không phép">Vắng không phép</option>
         <option value="Vắng chào cờ">Vắng chào cờ</option>
       </select>
+      <span id="filterInfo" style="font-size: 13px; color: var(--theme-muted); display:none;">
+        📌 Đang lọc kết hợp
+      </span>
+    </div>
 
+    <!-- ⭐ Hàng 3: Thao tác (Admin) - Xuất Excel & Xóa -->
+    <div class="filter-row" id="adminActions" style="display:none;">
+      <!-- Nhóm: Xuất/Xóa tháng -->
+      <input type="month" id="filterMonth" title="Chọn tháng (VD: 2026-10)">
+      <button type="button" class="filter-btn green" id="btnExportMonth" title="Xuất Excel toàn bộ vi phạm trong tháng">Xuất tháng</button>
+      <button type="button" class="filter-btn red" id="btnDeleteMonth">Xóa tháng</button>
+      
+      <!-- Menu thao tác khác -->
       <details class="u-menu" id="actionMenu">
-        <summary class="filter-btn gray">Thao tác ▾</summary>
+        <summary class="filter-btn gray">Thao tác</summary>
         <div class="u-menu-list">
-          <button type="button" class="filter-btn" id="btnExport"
-            style="display:none; background:#059669;">Xuất Excel</button>
-          <button type="button" class="filter-btn" id="btnExportSang"
-            style="display:none; background:#059669;" title="Xuất các bản ghi BUỔI SÁNG đã lọc">Xuất buổi sáng</button>
-          <button type="button" class="filter-btn" id="btnExportChieu"
-            style="display:none; background:#059669;" title="Xuất các bản ghi BUỔI CHIỀU đã lọc">Xuất buổi chiều</button>
-
-          <span id="monthDeleteWrap" class="month-delete-wrap" style="display:none;">
-            <input type="month" id="filterMonth" title="Chọn tháng cần xóa">
-            <button type="button" class="filter-btn" id="btnDeleteMonth" style="background:#dc2626;">
-              <svg class="icon icon-trash-can" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M135.2 17.7C140.6 6.8 151.7 0 163.8 0H284.2c12.1 0 23.2 6.8 28.6 17.7L320 32h96c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 96 0 81.7 0 64S14.3 32 32 32h96l7.2-14.3zM32 128H416V448c0 35.3-28.7 64-64 64H96c-35.3 0-64-28.7-64-64V128zm96 64c-8.8 0-16 7.2-16 16V432c0 8.8 7.2 16 16 16s16-7.2 16-16V208c0-8.8-7.2-16-16-16zm96 0c-8.8 0-16 7.2-16 16V432c0 8.8 7.2 16 16 16s16-7.2 16-16V208c0-8.8-7.2-16-16-16zm96 0c-8.8 0-16 7.2-16 16V432c0 8.8 7.2 16 16 16s16-7.2 16-16V208c0-8.8-7.2-16-16-16z"/></svg> Xóa cả tháng
-            </button>
-          </span>
-
-          <button class="btn-trash" id="btnTrash" title="Xóa nhiều" style="display:none;">
-            <svg class="icon icon-trash" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M135.2 17.7L128 32H32C14.3 32 0 46.3 0 64S14.3 96 32 96H416c17.7 0 32-14.3 32-32s-14.3-32-32-32H320l-7.2-14.3C307.4 6.8 296.3 0 284.2 0H163.8c-12.1 0-23.2 6.8-28.6 17.7zM416 128H32L53.2 467c1.6 25.3 22.6 45 47.9 45H346.9c25.3 0 46.3-19.7 47.9-45L416 128z"/></svg> Xóa nhiều
-          </button>
+          <!-- Xuất Excel theo filter hiện tại -->
+          <button type="button" class="filter-btn green" id="btnExport"
+            style="display:none;">Xuất Excel (đang lọc)</button>
+          <button type="button" class="filter-btn green" id="btnExportSang"
+            style="display:none;">Xuất buổi sáng</button>
+          <button type="button" class="filter-btn green" id="btnExportChieu"
+            style="display:none;">Xuất buổi chiều</button>
+          <!-- Xóa nhiều -->
+          <button class="filter-btn red" id="btnTrash" title="Xóa nhiều" style="display:none;">Xóa nhiều</button>
         </div>
       </details>
     </div>
 
-    <!-- Hàng 3: chỉ hiện khi đang chọn nhiều -->
+    <!-- ⭐ Hàng 4: Chế độ chọn nhiều -->
     <div class="filter-row" id="selectionTools">
       <span id="selectAllWrap">
         <input type="checkbox" id="selectAll" class="select-checkbox">
@@ -466,7 +537,7 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
       <th>Vi phạm</th>
       <th>Thời gian nhập</th>
       <th>Người nhập</th>
-      <th id="thDelete">Xóa</th>
+      <th id="thActions">Thao tác</th>
     </tr>
   </thead>
 
@@ -476,31 +547,15 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
 <div id="pagination" style="margin-top:20px; text-align:right;"></div>
 
 <style>
-/* ===== Mobile: gọn thanh trên + bộ lọc ===== */
+/* ===== Responsive: mọi nút / ô điều khiển giữ cùng kích thước ===== */
 
 @media (max-width: 768px) {
-  /* Thanh trên: 1 hàng, nút nhỏ gọn */
-  .topbar {
-    flex-direction: row;
-    flex-wrap: nowrap;
-    align-items: center;
-    justify-content: space-between;
+  .filter-box {
+    --ctl-font: 13px;
+    --ctl-pad-x: 10px;
     gap: 8px;
+    margin-bottom: 12px;
   }
-  .topbar-right,
-  .top-link {
-    width: auto;
-  }
-  .topbar-right { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; }
-  .top-link {
-    min-height: 38px;
-    padding: 8px 10px;
-    font-size: 13px;
-  }
-  .top-link span { display: none; }
-
-  /* Bộ lọc: chia thành các hàng có thứ tự, không để nút tự xuống dòng */
-  .filter-box { gap: 8px; margin-bottom: 12px; }
   .filter-box .left {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -510,31 +565,23 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
   }
   .filter-row {
     display: grid;
-    align-items: stretch;
+    align-items: center;
     gap: 8px;
     width: 100%;
     min-width: 0;
   }
   .filter-row:first-child {
-    grid-template-columns: minmax(0, 6fr) repeat(2, minmax(0, 2fr));
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
   }
   #filterDate {
     grid-column: 1;
     width: 100%;
     min-width: 0;
     max-width: none;
-    min-height: 44px;
-    height: 44px;
-    padding: 8px;
-    font-size: 13px;
-    box-sizing: border-box;
   }
   .filter-row .filter-btn {
     width: 100%;
     min-width: 0;
-    min-height: 44px;
-    padding: 8px 6px;
-    font-size: 13px;
   }
   .quick-range {
     grid-column: 1 / -1;
@@ -543,39 +590,37 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
     gap: 8px;
     width: 100%;
   }
-  .quick-range .filter-btn {
-    width: 100%;
-    min-width: 0;
-    min-height: 44px;
-    padding: 8px 4px;
-    font-size: 12px;
-    white-space: nowrap;
-  }
   .filter-row:nth-child(2) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .filter-select {
+  #filterInfo {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .filter-box .filter-select {
     width: 100%;
     min-width: 0;
     max-width: none;
-    min-height: 44px;
-    box-sizing: border-box;
+    padding: 0 10px;
+  }
+  /* Hàng Admin: chọn tháng chiếm cả hàng, 3 nút chia đều 1 hàng */
+  #adminActions {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    align-items: center;
+  }
+  #adminActions #filterMonth {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: none;
+    flex: none;
   }
   #actionMenu {
     justify-self: stretch;
     align-self: center;
     width: 100%;
-  }
-  #actionMenu > summary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    min-height: 44px;
-    height: 44px;
-    padding: 8px 12px;
-    font-size: 13px;
-    box-sizing: border-box;
+    min-width: 0;
   }
   #actionMenu .u-menu-list {
     min-width: 220px;
@@ -584,73 +629,31 @@ html[data-theme="dark"] .top-link:hover { background: #16243a !important; }
     left: auto;
     right: 0;
   }
-  .month-delete-wrap {
-    flex-direction: column;
-    align-items: stretch;
-    width: 100%;
-    gap: 8px;
-  }
-  #filterMonth {
-    width: 100%;
-    min-width: 0;
-    min-height: 44px;
-    height: 44px;
-    padding: 8px 10px;
-    font-size: 14px;
-    box-sizing: border-box;
-  }
   #selectionTools {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   #selectAllWrap {
     grid-column: 1 / -1;
-    font-size: 13px;
   }
   #selectionTools .btn-confirm-delete,
-  #selectionTools .btn-cancel-select,
-  #selectionTools .btn-trash {
+  #selectionTools .btn-cancel-select {
     width: 100%;
     min-width: 0;
-    min-height: 44px;
-    padding: 8px 6px;
-    font-size: 12px;
+  }
+}
+
+/* iOS: input ngày/tháng tôn trọng chiều cao cố định */
+@supports (-webkit-touch-callout: none) {
+  #filterDate,
+  #filterMonth {
+    -webkit-appearance: none;
+    appearance: none;
   }
 }
 
 @media (min-width: 769px) {
-  .filter-box .left {
-    align-items: center;
-  }
-  #actionMenu > summary {
-    height: 54px;
-    min-height: 54px;
-    padding: 8px 14px;
-    box-sizing: border-box;
-  }
   #actionMenu .u-menu-list {
     min-width: 340px;
-  }
-  .month-delete-wrap {
-    width: 100%;
-  }
-  #filterMonth {
-    flex: 1 1 0;
-    width: auto;
-    min-width: 0;
-    height: 54px;
-    min-height: 54px;
-    padding: 8px 10px;
-    font-size: 14px;
-  }
-  #btnDeleteMonth {
-    flex: 0 0 150px;
-    width: 150px;
-    height: 54px;
-    min-height: 54px;
-    padding: 8px 12px;
-    font-size: 13px;
-    white-space: nowrap;
-    box-sizing: border-box;
   }
 }
 </style>

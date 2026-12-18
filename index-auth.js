@@ -13,8 +13,8 @@ if (profile) {
   // Hiện avatar + ẩn/hiện nút theo quyền (admin / quản lí / người dùng)
   applyProfileUI(profile);
 
-  // Luôn giữ các nút thao tác cơ bản cho mọi tài khoản đã duyệt
-  ["danhsach.html", "calendar.html"].forEach((href) => {
+  // ⭐ Chỉ hiện Danh sách cho mọi tài khoản đã duyệt (bỏ calendar.html)
+  ["danhsach.html"].forEach((href) => {
     const el = document.querySelector('#sidebar a[href="' + href + '"]');
     if (el) el.style.display = "inline-flex";
   });

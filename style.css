@@ -1340,10 +1340,15 @@ html[data-theme="dark"] .table-scroll::-webkit-scrollbar-thumb {
   }
 }
 
-/* Luôn giữ các nút xem danh sách/lịch cho mọi người dùng (kể cả bản HTML cũ) */
-#sidebar a[href="danhsach.html"],
-#sidebar a[href="calendar.html"] {
+/* Luôn giữ nút Danh sách cho mọi người dùng (kể cả bản HTML cũ) */
+#sidebar a[href="danhsach.html"] {
   display: inline-flex !important;
+}
+/* Người dùng thường không thấy nút Lịch vi phạm / Thành tích (chỉ admin & quản lí) */
+body.no-manager #sidebar a[href="calendar.html"],
+body.no-manager #cupBtn,
+body.no-manager #rankBtnSidebar {
+  display: none !important;
 }
 
 /* Thành tích: mobile xếp chung sidebar, desktop giữ nút cúp nổi */

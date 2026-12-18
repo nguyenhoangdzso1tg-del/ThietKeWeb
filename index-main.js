@@ -425,7 +425,7 @@ function showViPham() {
   const addBtn = document.createElement("button");
   addBtn.type = "button";
   addBtn.className = "bg-blue-600 text-white px-4 py-2 rounded";
-  addBtn.textContent = "Thêm và quay lại khoa";
+  addBtn.textContent = "Thêm và chọn SV khác";
   addBtn.onclick = () => handleAddViolation(false);
 
   const addMoreBtn = document.createElement("button");
@@ -531,7 +531,8 @@ async function addViolation(keepForm) {
         coso: profileCoso(),
         ngay: date,
         maSV: selected.sv.maSV,
-        buoi
+        buoi,
+        violations // ⭐ Truyền danh sách vi phạm để kiểm tra trùng thông minh
       });
     } catch (e) {
       console.warn("Không kiểm tra được dữ liệu đã gửi:", e);
@@ -540,8 +541,8 @@ async function addViolation(keepForm) {
 
   if (duplicateLocal || duplicateSent) {
     const ok = await ask(
-      "Sinh viên này đã có vi phạm trong ngày " + date +
-      " buổi " + buoiLabel(buoi) + ".\n" +
+      "Sinh viên này đã có vi phạm TRÙNG LOẠI trong ngày " + date +
+      " buổi " + buoiLabel(buoi) + " (" + violations.join(", ") + ").\n" +
       "Bạn có chắc muốn thêm dòng trùng không?",
       { title: "Có thể trùng lặp", okText: "Vẫn thêm", danger: true }
     );
@@ -574,6 +575,8 @@ async function addViolation(keepForm) {
       cb.closest(".vp-chip")?.classList.remove("selected");
     });
     toggleOtherViolation();
+  } else if (navStack.length > 0) {
+    goBack();
   } else {
     navStack = [];
     showKhoa();
@@ -757,7 +760,7 @@ function mobileNavOff() {
 let globalSearchTimer = null;
 function globalSearchSV() {
   clearTimeout(globalSearchTimer);
-  globalSearchTimer = setTimeout(runGlobalSearch, 250);
+  globalSearchTimer = setTimeout(runGlobalSearch, 450);
 }
 function normText(s) {
   return String(s || "")
@@ -807,7 +810,9 @@ function renderGlobalResults(matched, keyword) {
       try {
         const { loadAllStudents } = await import("./student-data.js");
         const all = await loadAllStudents();
+        const allowKhoa = new Set(favKhoa(getCoso()));
         const found = all.filter(sv =>
+          allowKhoa.has(sv.khoa) &&
           matchesSearch(sv, keyword, {
             khoa: sv.khoa,
             khoaHoc: sv.khoaHoc,
@@ -881,12 +886,19 @@ async function runGlobalSearch() {
     return;
   }
 
+  if (normText(keyword).length < 2) {
+    box.innerHTML = `<div class="p-2 text-gray-500">Nhập ít nhất 2 ký tự để tìm.</div>`;
+    box.classList.remove("hidden");
+    return;
+  }
+
   box.innerHTML = `<div class="p-2 text-gray-500">Đang tìm…</div>`;
   box.classList.remove("hidden");
 
   try {
     const { searchStudents } = await import("./student-data.js");
-    const matched = await searchStudents(keyword, 20);
+    const coso = getCoso(); // ⭐ Lấy cơ sở hiện tại
+    const matched = await searchStudents(keyword, 20, coso);
     renderGlobalResults(matched, keyword);
   } catch (e) {
     console.error(e);

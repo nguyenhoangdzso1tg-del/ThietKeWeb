@@ -8,6 +8,8 @@ export function loadXlsx() {
     xlsxPromise = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       script.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+      script.integrity = "sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw";
+      script.crossOrigin = "anonymous";
       script.async = true;
       script.onload = () => {
         if (window.XLSX) resolve(window.XLSX);

@@ -2,8 +2,8 @@
  * Tối ưu dữ liệu sinh viên cho Firestore (gói miễn phí):
  * - Chỉ đọc 1 document nhỏ "meta/studentTree" để dựng cây Khoa → Khóa → Lớp.
  * - Danh sách sinh viên của 1 lớp chỉ được tải khi người dùng mở đúng lớp đó.
- * - Tìm tên bằng chỉ mục cục bộ (bỏ dấu, tìm được tên ở giữa họ tên) — không cần backfill.
- *   searchTokens vẫn được dùng khi có để lấy kết quả mới nhất từ Firestore.
+ * - Tìm tên: query searchTokens trên Firestore (ít lượt đọc) + dùng chỉ mục
+ *   cục bộ nếu đã có sẵn trên máy. Không tự quét toàn bộ students.
  * - "Tải toàn bộ" chỉ chạy khi người dùng chủ động bấm (có cảnh báo lượt đọc).
  * - Lần đầu chưa có meta/studentTree: tự dựng 1 lần rồi lưu lại (nếu có quyền).
  */
@@ -67,8 +67,7 @@ let treePromise = null;
 const classMemory = new Map();
 const classPromise = new Map();
 const searchMemory = new Map();
-let searchIndexMemory = null;
-let searchIndexPromise = null;
+const searchIndexMemory = new Map();
 
 function cleanTree(raw) {
   const tree = {};
@@ -127,7 +126,8 @@ async function saveTree(tree, options = {}) {
 
   try {
     // Ghi đè TOÀN BỘ document (không merge) để lớp/khoa đã xóa không còn sót lại.
-    // Admin và quản lí đều có quyền ghi meta; vẫn giữ cache cục bộ nếu lỗi.
+    // Chỉ admin có quyền ghi meta/studentTree (firestore.rules); nếu không có quyền
+    // và options.optional = true thì vẫn giữ cache cục bộ trên máy.
     await setDoc(doc(db, META_COLLECTION, META_ID), payload);
   } catch (e) {
     if (!options.optional) throw e;
@@ -313,89 +313,86 @@ function studentHaystack(sv) {
   return foldText([sv.tenSV, sv.maSV, sv.lop, sv.khoaHoc, sv.khoa].join(" "));
 }
 
-/* Đọc toàn bộ students 1 lần rồi lưu máy. Tìm được "Bảo" dù tên lưu là
-   "Nguyễn Bảo...", dù gõ "bao" / "BAO" / "Bảo". Không cần backfill searchTokens. */
-async function getSearchIndex() {
-  if (searchIndexMemory) return searchIndexMemory;
+/* Chỉ dùng chỉ mục cục bộ nếu đã có sẵn (RAM hoặc localStorage còn hạn).
+   KHÔNG tự đọc toàn bộ collection students để tránh đốt lượt đọc Firebase. */
+function getCachedSearchIndex(coso = null) {
+  const memKey = coso || "all";
+  if (searchIndexMemory.has(memKey)) return searchIndexMemory.get(memKey);
 
-  const cached = readLocal(SEARCH_INDEX_CACHE_KEY);
-  const hasCache = cached && Array.isArray(cached.list);
-  if (hasCache && isFresh(cached, SEARCH_INDEX_TTL)) {
-    searchIndexMemory = cached.list;
-    return searchIndexMemory;
+  const cacheKey = coso ? `${SEARCH_INDEX_CACHE_KEY}_${coso}` : SEARCH_INDEX_CACHE_KEY;
+  const cached = readLocal(cacheKey);
+  if (cached && Array.isArray(cached.list) && isFresh(cached, SEARCH_INDEX_TTL)) {
+    searchIndexMemory.set(memKey, cached.list);
+    return cached.list;
   }
+  return null;
+}
 
-  if (searchIndexPromise) return searchIndexPromise;
-
-  searchIndexPromise = (async () => {
-    try {
-      const snap = await getDocs(collection(db, "students"));
-      const list = [];
-      snap.forEach((d) => list.push(normalizeStudent(d)));
-      searchIndexMemory = list;
-      writeLocal(SEARCH_INDEX_CACHE_KEY, { at: Date.now(), list });
-      return list;
-    } catch (e) {
-      // Mất mạng nhưng vẫn có cache cũ → dùng cache, không chặn tìm kiếm.
-      if (hasCache) {
-        searchIndexMemory = cached.list;
-        return searchIndexMemory;
-      }
-      throw e;
-    }
-  })().finally(() => {
-    searchIndexPromise = null;
-  });
-
-  return searchIndexPromise;
+function getCachedAllStudents() {
+  const cached = readLocal(ALL_CACHE_KEY);
+  if (isFresh(cached, ALL_TTL) && Array.isArray(cached.list)) return cached.list;
+  return null;
 }
 
 export function invalidateSearchIndex() {
-  searchIndexMemory = null;
-  searchIndexPromise = null;
+  searchIndexMemory.clear();
   try {
-    localStorage.removeItem(SEARCH_INDEX_CACHE_KEY);
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(SEARCH_INDEX_CACHE_KEY)) keys.push(k);
+    }
+    keys.forEach((k) => localStorage.removeItem(k));
   } catch {
     /* ignore */
   }
 }
 
-export async function searchStudents(keyword, max = 20) {
+export async function searchStudents(keyword, max = 20, coso = null) {
   const kw = String(keyword || "").trim();
   const folded = foldText(kw);
   const queryTokens = folded.split(" ").filter(Boolean);
   if (queryTokens.length === 0) return [];
 
-  const memKey = folded + "|" + max;
+  const memKey = folded + "|" + max + "|" + (coso || "all");
   const mem = searchMemory.get(memKey);
   if (mem && Date.now() - mem.at < 5 * 60 * 1000) return mem.list;
 
-  const jobs = [];
   const hasLetters = /[a-z]/.test(folded);
+  const matchesCoso = (sv) =>
+    !(coso && window.APP_CONFIG && window.APP_CONFIG.cosoByKhoa) ||
+    window.APP_CONFIG.cosoByKhoa(sv.khoa) === coso;
 
-  // 1) Chỉ mục cục bộ — nguồn chính cho tìm theo tên.
+  // 1) Chỉ mục cục bộ đã có sẵn (không tự tải toàn bộ students).
+  const localHits = [];
   if (hasLetters) {
-    jobs.push(
-      getSearchIndex()
-        .then((list) =>
-          list.filter((sv) => {
-            const hay = studentHaystack(sv);
-            return queryTokens.every((t) => hay.includes(t));
-          })
-        )
-        .catch(() => [])
-    );
-  } else {
-    jobs.push(Promise.resolve([]));
+    const cachedList = getCachedSearchIndex(coso);
+    if (cachedList) {
+      cachedList.forEach((sv) => {
+        if (matchesCoso(sv) && queryTokens.every((t) => studentHaystack(sv).includes(t))) {
+          localHits.push(sv);
+        }
+      });
+    }
+    const allCached = getCachedAllStudents();
+    if (allCached) {
+      allCached.forEach((sv) => {
+        if (matchesCoso(sv) && queryTokens.every((t) => studentHaystack(sv).includes(t))) {
+          localHits.push(sv);
+        }
+      });
+    }
   }
 
-  // 2) searchTokens (khi đã có) → lấy thêm kết quả mới nhất từ Firestore.
+  const jobs = [];
+
+  // 2) searchTokens → kết quả mới nhất từ Firestore (ít lượt đọc).
   jobs.push(
     getDocs(
       query(
         collection(db, "students"),
         where("searchTokens", "array-contains", queryTokens[0]),
-        limit(max * 4)
+        limit(Math.max(10, max * 2))
       )
     ).catch(() => null)
   );
@@ -417,7 +414,7 @@ export async function searchStudents(keyword, max = 20) {
     });
   }
 
-  const [localHits, tokenSnap, ...idSnaps] = await Promise.all(jobs);
+  const [tokenSnap, ...idSnaps] = await Promise.all(jobs);
   const map = new Map();
 
   localHits.forEach((sv) => {
@@ -428,6 +425,11 @@ export async function searchStudents(keyword, max = 20) {
     if (!snap) return;
     snap.forEach((d) => {
       const item = normalizeStudent(d);
+      // ⭐ Lọc theo cơ sở
+      if (coso && window.APP_CONFIG && window.APP_CONFIG.cosoByKhoa) {
+        const svCoso = window.APP_CONFIG.cosoByKhoa(item.khoa);
+        if (svCoso !== coso) return;
+      }
       if (!map.has(item.maSV)) map.set(item.maSV, item);
     });
   });
@@ -517,7 +519,7 @@ function treeAdd(tree, khoa, khoaHoc, lop, delta) {
 }
 
 export async function addStudentToTree(khoa, khoaHoc, lop) {
-  const tree = await getStudentTree();
+  const tree = await getStudentTree({ force: true });
   treeAdd(tree, khoa, khoaHoc, lop, 1);
   await saveTree(tree, { optional: true });
   invalidateClassCaches();
@@ -525,7 +527,7 @@ export async function addStudentToTree(khoa, khoaHoc, lop) {
 }
 
 export async function removeStudentFromTree(khoa, khoaHoc, lop, count = 1) {
-  const tree = await getStudentTree();
+  const tree = await getStudentTree({ force: true });
   treeAdd(tree, khoa, khoaHoc, lop, -Math.max(1, count));
   await saveTree(tree, { optional: true });
   invalidateClassCaches();
@@ -533,7 +535,7 @@ export async function removeStudentFromTree(khoa, khoaHoc, lop, count = 1) {
 }
 
 export async function removeClassFromTree(khoa, khoaHoc, lop) {
-  const tree = await getStudentTree();
+  const tree = await getStudentTree({ force: true });
 
   if (tree[khoa] && tree[khoa][khoaHoc]) {
     if (lop) {

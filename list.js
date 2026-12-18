@@ -17,7 +17,8 @@ import {
   where,
   getDocs,
   writeBatch,
-  serverTimestamp
+  serverTimestamp,
+  updateDoc
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
 /* ===== XÁC THỰC & QUYỀN ===== */
@@ -84,6 +85,12 @@ if (btnTrash) btnTrash.style.display = canDelete ? "inline-flex" : "none";
 
 const canDeleteMonth = isAdmin(profile);
 
+// ⭐ Hiển thị hàng "Admin Actions" (Xuất/Xóa tháng + Thao tác) cho Admin
+const adminActions = document.getElementById("adminActions");
+if (adminActions) {
+  adminActions.style.display = canDeleteMonth ? "flex" : "none";
+}
+
 // Sao lưu bản ghi sang violationsTrash trước khi xóa bản gốc.
 function trashPayload(item, scope) {
   const data = { ...item };
@@ -98,15 +105,10 @@ function trashPayload(item, scope) {
   };
 }
 
-const monthDeleteWrap = document.getElementById("monthDeleteWrap");
-if (monthDeleteWrap) {
-  monthDeleteWrap.style.display = canDeleteMonth ? "inline-flex" : "none";
-}
-
-// Người dùng thường: bỏ hẳn cột Xóa và mọi điều khiển chọn/xóa.
+// Người dùng thường: bỏ hẳn cột Thao tác và mọi điều khiển chọn/xóa.
 if (!canDelete) {
-  const thDelete = document.getElementById("thDelete");
-  if (thDelete) thDelete.remove();
+  const thActions = document.getElementById("thActions");
+  if (thActions) thActions.remove();
   ["selectAllWrap", "btnConfirmDelete", "btnCancelSelect", "btnTrash"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = "none";
@@ -276,6 +278,235 @@ function attachDeleteEvents() {
   });
 }
 
+/* ===== SỬA NHANH VI PHẠM (admin / quản lí) ===== */
+const EDIT_VIOLATION_OPTIONS = [
+  "Đi trễ", "Mang dép", "Hút thuốc", "Sai đồng phục",
+  "Không thẻ sinh viên", "Vắng có phép", "Vắng không phép", "Vắng chào cờ"
+];
+
+function pencilIcon() {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const path = document.createElementNS(svgNS, "path");
+  path.setAttribute("fill", "currentColor");
+  path.setAttribute(
+    "d",
+    "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
+  );
+  svg.appendChild(path);
+  return svg;
+}
+
+function patchViolationLocal(id, patch) {
+  let changed = false;
+  allData = allData.map(v => {
+    if (v.id !== id) return v;
+    changed = true;
+    return { ...v, ...patch };
+  });
+  if (filteredCache) {
+    filteredCache = filteredCache.map(v => {
+      if (v.id !== id) return v;
+      changed = true;
+      return { ...v, ...patch };
+    });
+  }
+  if (changed) {
+    renderTable(getCurrentDisplayData());
+    updateExportButton();
+  }
+}
+
+function openEditViolation(item, trigger) {
+  if (!canDelete || !item) return;
+  const prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+
+  const overlay = document.createElement("div");
+  overlay.className = "edit-overlay";
+
+  const form = document.createElement("form");
+  form.className = "edit-box";
+  form.setAttribute("role", "dialog");
+  form.setAttribute("aria-modal", "true");
+  form.setAttribute("aria-labelledby", "editTitle");
+  form.noValidate = true;
+
+  const title = document.createElement("h3");
+  title.className = "edit-title";
+  title.id = "editTitle";
+  title.textContent = "Sửa nhanh vi phạm";
+
+  const info = document.createElement("p");
+  info.className = "edit-info";
+  info.textContent = [item.hoTen, item.maSV, item.lop, item.ngay].filter(Boolean).join(" · ");
+
+  const buoiLabel = document.createElement("label");
+  buoiLabel.className = "edit-label";
+  buoiLabel.htmlFor = "editBuoi";
+  buoiLabel.textContent = "Buổi";
+  const buoiSelect = document.createElement("select");
+  buoiSelect.className = "edit-input";
+  buoiSelect.id = "editBuoi";
+  [["sang", "Sáng"], ["chieu", "Chiều"]].forEach(([value, label]) => {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label;
+    buoiSelect.appendChild(opt);
+  });
+  buoiSelect.value = normBuoi(item.buoi) === "CHIEU" ? "chieu" : "sang";
+
+  const vpLabel = document.createElement("span");
+  vpLabel.className = "edit-label";
+  vpLabel.textContent = "Vi phạm";
+  const chips = document.createElement("div");
+  chips.className = "edit-chips";
+
+  const tokens = String(item.vipham || "").split(",").map(s => s.trim()).filter(Boolean);
+  const selected = new Set(tokens.filter(t => EDIT_VIOLATION_OPTIONS.includes(t)));
+  const others = tokens.filter(t => !EDIT_VIOLATION_OPTIONS.includes(t));
+
+  EDIT_VIOLATION_OPTIONS.forEach(labelText => {
+    const chip = document.createElement("label");
+    chip.className = "edit-chip";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.value = labelText;
+    cb.checked = selected.has(labelText);
+    chip.classList.toggle("is-checked", cb.checked);
+    cb.addEventListener("change", () => chip.classList.toggle("is-checked", cb.checked));
+    const span = document.createElement("span");
+    span.textContent = labelText;
+    chip.append(cb, span);
+    chips.appendChild(chip);
+  });
+
+  const otherLabel = document.createElement("label");
+  otherLabel.className = "edit-label";
+  otherLabel.htmlFor = "editOther";
+  otherLabel.textContent = "Khác (nhiều lỗi cách nhau bằng dấu phẩy)";
+  const otherInput = document.createElement("input");
+  otherInput.className = "edit-input";
+  otherInput.id = "editOther";
+  otherInput.type = "text";
+  otherInput.maxLength = 300;
+  otherInput.autocomplete = "off";
+  otherInput.placeholder = "Ví dụ: nói chuyện, quậy";
+  otherInput.value = others.join(", ");
+
+  const errorEl = document.createElement("p");
+  errorEl.className = "edit-error";
+  errorEl.setAttribute("role", "alert");
+  errorEl.hidden = true;
+
+  const actions = document.createElement("div");
+  actions.className = "edit-actions";
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.className = "edit-btn-cancel";
+  cancelBtn.textContent = "Hủy";
+  const saveBtn = document.createElement("button");
+  saveBtn.type = "submit";
+  saveBtn.className = "edit-btn-save";
+  saveBtn.textContent = "Lưu";
+  actions.append(cancelBtn, saveBtn);
+
+  form.append(title, info, buoiLabel, buoiSelect, vpLabel, chips, otherLabel, otherInput, errorEl, actions);
+  overlay.appendChild(form);
+  document.body.appendChild(overlay);
+
+  const firstCb = chips.querySelector("input");
+  if (firstCb) firstCb.focus();
+
+  let saving = false;
+  function close() {
+    if (saving) return;
+    document.removeEventListener("keydown", onKey);
+    overlay.remove();
+    document.body.style.overflow = prevOverflow;
+    if (trigger && trigger.isConnected && typeof trigger.focus === "function") trigger.focus();
+  }
+  function onKey(e) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+    }
+  }
+  document.addEventListener("keydown", onKey);
+  overlay.addEventListener("mousedown", e => { if (e.target === overlay) close(); });
+  cancelBtn.addEventListener("click", close);
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (saving) return;
+    errorEl.hidden = true;
+
+    const chosen = [...chips.querySelectorAll('input[type="checkbox"]')]
+      .filter(cb => cb.checked)
+      .map(cb => cb.value);
+    const otherList = otherInput.value.split(",").map(s => s.trim()).filter(Boolean);
+    const all = [...chosen, ...otherList];
+    const vipham = all.join(", ");
+    const buoi = buoiSelect.value === "chieu" ? "chieu" : "sang";
+
+    if (all.length === 0) {
+      errorEl.textContent = "Chọn hoặc nhập ít nhất một vi phạm.";
+      errorEl.hidden = false;
+      return;
+    }
+    if (vipham.length > 500) {
+      errorEl.textContent = "Nội dung vi phạm quá dài (tối đa 500 ký tự).";
+      errorEl.hidden = false;
+      return;
+    }
+    const oldBuoi = normBuoi(item.buoi) === "CHIEU" ? "chieu" : "sang";
+    if (vipham === String(item.vipham || "") && buoi === oldBuoi) {
+      close();
+      return;
+    }
+
+    saving = true;
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Đang lưu…";
+    try {
+      await updateDoc(doc(db, "violations", item.id), { vipham, buoi });
+      item.vipham = vipham;
+      item.buoi = buoi;
+      patchViolationLocal(item.id, { vipham, buoi });
+      notify("Đã cập nhật vi phạm.", "success");
+      saving = false;
+      close();
+    } catch (err) {
+      console.error("Lỗi sửa vi phạm:", err);
+      saving = false;
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Lưu";
+      errorEl.textContent = "Lưu thất bại: " + ((err && (err.message || err.code)) || err) +
+        ". Kiểm tra quyền tài khoản và đã Publish firestore.rules mới chưa.";
+      errorEl.hidden = false;
+    }
+  });
+}
+
+function attachEditEvents() {
+  document.querySelectorAll(".btn-edit").forEach(btn => {
+    btn.onclick = () => {
+      if (!canDelete) return;
+      const id = btn.dataset.id;
+      let item = allData.find(v => v.id === id);
+      if (!item && filteredCache) item = filteredCache.find(v => v.id === id);
+      if (!item) {
+        notify("Không tìm thấy bản ghi để sửa. Vui lòng tải lại trang.");
+        return;
+      }
+      openEditViolation(item, btn);
+    };
+  });
+}
+
 // Cảnh báo khi rời trang trong lúc còn bản ghi chờ xóa (8 giây).
 window.addEventListener("beforeunload", (e) => {
   if (pendingDeletes.size === 0) return;
@@ -425,7 +656,7 @@ function renderTable(data) {
   refreshFilterHandlers();
 
   const filteredData = applyExtraFilters(data);
-  const colCount = canDelete ? 12 : 11; // người dùng thường không có cột Xóa
+  const colCount = canDelete ? 12 : 11; // người dùng thường không có cột Thao tác
 
   if (filteredData.length === 0) {
     tbody.innerHTML = `
@@ -497,22 +728,39 @@ function renderTable(data) {
     });
 
     if (canDelete) {
-      const deleteCell = document.createElement("td");
-      deleteCell.dataset.label = "";
+      const actionCell = document.createElement("td");
+      actionCell.dataset.label = "";
+      const wrap = document.createElement("div");
+      wrap.className = "row-actions";
+
+      const editBtn = document.createElement("button");
+      editBtn.className = "btn-edit";
+      editBtn.type = "button";
+      editBtn.title = "Sửa vi phạm";
+      editBtn.dataset.id = v.id;
+      editBtn.setAttribute("aria-label", "Sửa vi phạm của " + (v.hoTen || "sinh viên"));
+      editBtn.appendChild(pencilIcon());
+      wrap.appendChild(editBtn);
+
       const btn = document.createElement("button");
       btn.className = "btn-delete";
       btn.type = "button";
       btn.textContent = "X";
       btn.dataset.id = v.id;
       btn.setAttribute("aria-label", "Xóa vi phạm của " + (v.hoTen || "sinh viên"));
-      deleteCell.appendChild(btn);
-      tr.appendChild(deleteCell);
+      wrap.appendChild(btn);
+
+      actionCell.appendChild(wrap);
+      tr.appendChild(actionCell);
     }
 
     tbody.appendChild(tr);
   });
 
-    if (canDelete) attachDeleteEvents();
+    if (canDelete) {
+      attachDeleteEvents();
+      attachEditEvents();
+    }
   if (isSelectMode) {
     attachSelectEvents();
     syncSelectAllCheckbox();
@@ -814,9 +1062,12 @@ document.getElementById("btnConfirmDelete").onclick = async () => {
   renderTable(getCurrentDisplayData());
 
   // Xóa thật trên Firebase: sao lưu + xóa trong cùng batch (200 bản ghi/lô).
+  // failedFrom = vị trí lô bắt đầu lỗi; các lô trước đó đã xóa xong.
+  let failedFrom = itemsToDelete.length;
   try {
     const BATCH = 200;
     for (let i = 0; i < itemsToDelete.length; i += BATCH) {
+      failedFrom = i;
       const chunk = itemsToDelete.slice(i, i + BATCH);
       const batch = writeBatch(db);
       chunk.forEach(item => {
@@ -828,16 +1079,97 @@ document.getElementById("btnConfirmDelete").onclick = async () => {
       });
       await batch.commit();
     }
+    failedFrom = itemsToDelete.length;
   } catch (err) {
     console.error("Lỗi xóa nhiều:", err);
-    notify("Có lỗi khi xóa một số bản ghi. Vui lòng tải lại trang.");
+    // Lô lỗi (và các lô sau chưa chạy) chưa bị xóa → đưa lại vào giao diện.
+    const failedItems = itemsToDelete.slice(failedFrom);
+    failedItems.forEach(item => {
+      if (!allData.some(v => v.id === item.id)) allData.push(item);
+      if (filteredCache && item.ngay === currentFilterDate &&
+          !filteredCache.some(v => v.id === item.id)) {
+        filteredCache.push(item);
+      }
+    });
+    allData = sortByCreatedDesc(allData);
+    if (filteredCache) filteredCache = sortByCreatedDesc(filteredCache);
+    renderTable(getCurrentDisplayData());
+    notify("Có lỗi khi xóa " + failedItems.length + " bản ghi. Các bản ghi chưa xóa được vẫn được giữ lại — thử lại sau.", "error");
   } finally {
-    // Bản ghi xóa lỗi (nếu có) sẽ tự hiện lại ở lần cập nhật snapshot kế tiếp
+    // Bản ghi xóa lỗi (nếu có) đã được khôi phục ở trên; snapshot kế tiếp sẽ đồng bộ lại.
     idsToDelete.forEach(id => pendingDeletedIds.delete(id));
   }
 
   exitSelectMode();
 };
+/* ===== ⭐ XUẤT EXCEL CẢ THÁNG (Admin/Quản lí) ===== */
+document.getElementById("btnExportMonth").onclick = async () => {
+  if (!canDeleteMonth) {
+    notify("Chỉ admin/quản lí được xuất Excel cả tháng.");
+    return;
+  }
+  
+  const m = document.getElementById("filterMonth").value;
+  if (!m) {
+    notify("Chọn tháng cần xuất Excel (ô bên cạnh), VD 2026-10!");
+    return;
+  }
+
+  // Tính ngày đầu và ngày cuối của tháng
+  const [y, mo] = m.split("-").map(Number);
+  const lastDay = new Date(y, mo, 0).getDate();
+  const start = m + "-01";
+  const end = m + "-" + String(lastDay).padStart(2, "0");
+
+  try {
+    notify("Đang tải dữ liệu tháng " + m + "...", "info");
+    
+    const qMonth = query(
+      collection(db, "violations"),
+      where("coso", "==", COSO),
+      where("ngay", ">=", start),
+      where("ngay", "<=", end),
+      orderBy("ngay")
+    );
+    
+    const snap = await getDocs(qMonth);
+    const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+    if (items.length === 0) {
+      notify("Tháng " + m + " chưa có vi phạm nào để xuất.");
+      return;
+    }
+
+    notify("Đang chuẩn bị file Excel với " + items.length + " bản ghi...", "info");
+    
+    const XLSX = await loadXlsx();
+
+    // ⭐ Tạo rows Excel với số liệu chính xác
+    const rows = makeExcelRows(items);
+    const columns = Object.keys(rows[0]);
+    const aoa = [
+      [ "Cơ sở: " + COSO ],
+      [ "Tháng: " + m ],
+      [ "Tổng số vi phạm: " + items.length ],
+      []
+    ];
+    aoa.push(columns);
+    rows.forEach(r => aoa.push(columns.map(c => r[c])));
+
+    const ws = coerceNumericCells(XLSX.utils.aoa_to_sheet(aoa));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Vi phạm tháng " + mo);
+    
+    const fileName = "vi_pham_" + COSO.replace(" ", "_") + "_thang_" + m + ".xlsx";
+    XLSX.writeFile(wb, fileName);
+    
+    notify("✅ Đã xuất " + items.length + " bản ghi tháng " + m + "!", "success");
+  } catch (e) {
+    console.error(e);
+    notify("Xuất Excel tháng thất bại: " + (e.message || e), "error");
+  }
+};
+
 /* ===== XÓA TOÀN BỘ 1 THÁNG (chỉ Admin) ===== */
 document.getElementById("btnDeleteMonth").onclick = async () => {
   if (!canDeleteMonth) {
@@ -872,6 +1204,16 @@ document.getElementById("btnDeleteMonth").onclick = async () => {
       return;
     }
 
+    // ⭐ CẢNH BÁO: Hãy xuất Excel trước khi xóa
+    if (!(await ask(
+      "⚠️ CẢNH BÁO QUAN TRỌNG:\n\n" +
+      "Bạn có chắc đã XUẤT EXCEL tháng " + m + " chưa?\n\n" +
+      "Sau khi xóa, dữ liệu chỉ lưu trong violationsTrash (không xuất được Excel nữa).\n\n" +
+      "👉 Nếu chưa xuất, hãy bấm [Hủy] và bấm nút [Xuất Excel tháng] trước!",
+      { title: "Đã xuất Excel chưa?", okText: "Đã xuất rồi, xóa đi", danger: true }
+    ))) return;
+
+    // Xác nhận lần 2
     if (!(await ask(
       "Xóa TOÀN BỘ " + items.length + " vi phạm tháng " + m + "?\n\n" +
       "Dữ liệu sẽ được sao lưu vào violationsTrash và ghi auditLogs.",
@@ -1021,13 +1363,13 @@ async function exportExcel(list, emptyMsg, fileNameSuffix) {
   }
 }
 
-/* Xuất tất cả các bản ghi đã lọc */
+/* Xuất tất cả các bản ghi đã lọc (tôn trọng cả bộ lọc ngày/lớp/loại) */
 document.getElementById("btnExport").onclick = () => {
   if (!isFiltering || !filteredCache) {
     notify("Hãy lọc theo 1 ngày trước khi xuất Excel!");
     return;
   }
-  exportExcel(filteredCache, "Ngày này không có dữ liệu để xuất!", "");
+  exportExcel(applyExtraFilters(filteredCache), "Ngày này không có dữ liệu để xuất!", "");
 };
 
 /* Xuất chỉ các bản ghi BUỔI SÁNG đã lọc */
@@ -1036,7 +1378,7 @@ document.getElementById("btnExportSang").onclick = () => {
     notify("Hãy lọc theo 1 ngày trước khi xuất Excel!");
     return;
   }
-  const sangOnly = filteredCache.filter(v => normBuoi(v.buoi) === "SANG");
+  const sangOnly = applyExtraFilters(filteredCache).filter(v => normBuoi(v.buoi) === "SANG");
   exportExcel(sangOnly, "Ngày này không có vi phạm buổi sáng!", "_sang");
 };
 
@@ -1046,6 +1388,6 @@ document.getElementById("btnExportChieu").onclick = () => {
     notify("Hãy lọc theo 1 ngày trước khi xuất Excel!");
     return;
   }
-  const chieuOnly = filteredCache.filter(v => normBuoi(v.buoi) === "CHIEU");
+  const chieuOnly = applyExtraFilters(filteredCache).filter(v => normBuoi(v.buoi) === "CHIEU");
   exportExcel(chieuOnly, "Ngày này không có vi phạm buổi chiều!", "_chieu");
 };

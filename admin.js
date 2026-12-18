@@ -150,7 +150,7 @@ function init() {
         return;
       }
       const deleteNote = user.isGuest
-        ? "Tài khoản Khách sẽ bị khoá theo uid và tên sẽ biến mất khỏi danh sách vào nhanh."
+        ? "Tài khoản Khách sẽ bị khoá theo uid; gợi ý đã lưu trên máy của người đó sẽ tự biến mất khi đăng nhập lại."
         : "Tài khoản Google vẫn tồn tại; nếu người này đăng nhập lại sẽ được tạo hồ sơ mới ở trạng thái chờ duyệt.";
       if (
         !(await ask(
@@ -239,10 +239,14 @@ function render() {
   const statusFilter = filterStatus.value;
 
   const filtered = allUsers.filter((u) => {
-    if (statusFilter && statusOf(u) !== statusFilter) return false;
+    if (statusFilter === "guest") {
+      if (u.isGuest !== true) return false;
+    } else if (statusFilter && statusOf(u) !== statusFilter) {
+      return false;
+    }
     if (!kw) return true;
     const hay = normalize(
-      [u.displayName, u.email, u.coso, u.role].join(" ")
+      [u.displayName, u.email, u.coso, u.role, u.isGuest === true ? "khách guest" : ""].join(" ")
     );
     return hay.includes(kw);
   });
@@ -367,7 +371,10 @@ function cardHtml(u) {
             '<div class="u-tags">' + statusTag + selfTag + lockedTag + guestTag + '</div>' +
             '<div class="u-display-name">' + escapeHtml(u.displayName || "Người dùng") + '</div>' +
           "</div>" +
-          '<div class="u-email">' + escapeHtml(u.email || "(không có email)") + "</div>" +
+          // ⭐ Ẩn email của Admin tối cao (tránh người lạ tìm qua Gmail)
+          (hard && !isSelf 
+            ? '<div class="u-email">Email: (ẩn để bảo mật)</div>' 
+            : '<div class="u-email">' + escapeHtml(u.email || "(không có email)") + "</div>") +
           '<div class="u-meta">Tạo lúc: ' + escapeHtml(formatTime(u.createdAt)) +
             " · UID: " + escapeHtml(u.id.slice(0, 10)) + "…" +
           "</div>" +
@@ -394,11 +401,13 @@ function renderStats() {
   const pending = allUsers.filter((u) => statusOf(u) === "pending").length;
   const approved = allUsers.filter((u) => statusOf(u) === "approved").length;
   const admins = allUsers.filter((u) => u.role === "admin").length;
+  const guests = allUsers.filter((u) => u.isGuest === true).length;
 
   document.getElementById("statTotal").textContent = allUsers.length;
   document.getElementById("statPending").textContent = pending;
   document.getElementById("statApproved").textContent = approved;
   document.getElementById("statAdmin").textContent = admins;
+  document.getElementById("statGuest").textContent = guests;
 }
 
 /* ---------- Lưu / xoá ---------- */
